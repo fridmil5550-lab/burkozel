@@ -60,12 +60,12 @@ input::placeholder{color:rgba(255,255,255,.5)}
 #game{padding:0}
 #topbar{display:flex;gap:6px;align-items:center;justify-content:space-between;padding:8px 10px 0;font-size:12px;position:relative;z-index:3}
 #teamsBar{display:flex;gap:6px;flex-wrap:wrap}
-.chip{background:rgba(0,0,0,.32);border:1px solid rgba(255,255,255,.12);padding:4px 9px;border-radius:99px;white-space:nowrap}
+.chip{background:rgba(0,0,0,.32);border:1px solid rgba(255,255,255,.12);padding:4px 9px;border-radius:99px;white-space:nowrap;font-size:clamp(12px,1.8vh,15px)}
 .chip b{font-size:13px}
 #tableArea{flex:1;position:relative}
 .pl{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:3px;z-index:2;width:90px}
-.pl .av{width:44px;height:44px;font-size:17px;box-shadow:0 0 0 3px var(--tc),0 4px 10px rgba(0,0,0,.4);position:relative}
-.pl .nm{font-size:11px;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:rgba(0,0,0,.35);padding:1px 6px;border-radius:6px}
+.pl .av{width:clamp(40px,6.5vh,60px);height:clamp(40px,6.5vh,60px);font-size:clamp(16px,2.4vh,22px);box-shadow:0 0 0 3px var(--tc),0 4px 10px rgba(0,0,0,.4);position:relative}
+.pl .nm{font-size:clamp(11px,1.7vh,14px);max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:rgba(0,0,0,.35);padding:1px 6px;border-radius:6px}
 .pl .cnt{font-size:10px;opacity:.85}
 .pl.turn .av{animation:pulse 1s infinite}
 .pl.out{opacity:.35}
@@ -73,23 +73,23 @@ input::placeholder{color:rgba(255,255,255,.5)}
 .pl .off{position:absolute;right:-2px;bottom:-2px;width:12px;height:12px;border-radius:50%;background:#888;border:2px solid #1b1206}
 .pl .bubble{position:absolute;top:-30px;background:#fff;color:#222;font-size:12px;padding:4px 8px;border-radius:10px;white-space:nowrap;box-shadow:0 3px 8px rgba(0,0,0,.3);cursor:pointer}
 @keyframes pulse{0%,100%{box-shadow:0 0 0 3px var(--tc),0 0 0 6px rgba(255,215,106,.0)}50%{box-shadow:0 0 0 3px var(--tc),0 0 0 9px rgba(255,215,106,.45)}}
-#center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(64vw,330px);display:flex;flex-direction:column;align-items:center;gap:6px;z-index:1}
+#center{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);width:min(70vw,640px);display:flex;flex-direction:column;align-items:center;gap:6px;z-index:1}
 #deckBox{position:absolute;left:10px;top:8px;display:flex;align-items:center;gap:8px;font-size:12px;z-index:2}
-#deckBox .card{--cw:36px}
-#deckBox .deckWrap{position:relative;width:84px;height:54px}
-#deckBox .trumpCard{position:absolute;left:26px;top:4px;transform:rotate(90deg)}
+#deckBox .card{--cw:clamp(36px,6.5vh,60px)}
+#deckBox .deckWrap{position:relative;width:calc(var(--dw,clamp(36px,6.5vh,60px))*2.35);height:calc(var(--dw,clamp(36px,6.5vh,60px))*1.5)}
+#deckBox .trumpCard{position:absolute;left:calc(clamp(36px,6.5vh,60px)*.72);top:calc(clamp(36px,6.5vh,60px)*.1);transform:rotate(90deg)}
 #deckBox .stackCard{position:absolute;left:0;top:0}
 #deckBox .deckCount{font-size:11px;opacity:.85;text-align:left;margin-top:2px}
 #trumpBox{display:flex;flex-direction:column;align-items:center;line-height:1.1}
-#trumpBox b{font-size:22px}
+#trumpBox b{font-size:clamp(22px,3.6vh,34px)}
 #plays{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 10px}
 .play{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px;border-radius:10px;border:2px solid transparent}
 .play.best{border-color:#ffd76a;background:rgba(255,215,106,.12)}
-.play .who{font-size:10px;opacity:.9;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.play .who{font-size:clamp(10px,1.6vh,14px);opacity:.9;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .play .cs{display:flex}
-.play .cs .card{--cw:min(10vw,46px);margin-left:calc(var(--cw)*-.35)}
+.play .cs .card{--cw:var(--pw,min(15vw,10.5vh,96px));margin-left:calc(var(--cw)*-.32)}
 .play .cs .card:first-child{margin-left:0}
-#hint{font-size:13px;text-align:center;min-height:18px;text-shadow:0 1px 2px rgba(0,0,0,.6);padding:0 10px}
+#hint{font-size:clamp(13px,1.9vh,16px);text-align:center;min-height:18px;text-shadow:0 1px 2px rgba(0,0,0,.6);padding:0 10px}
 #timerBar{height:4px;background:rgba(255,255,255,.12);margin:0 14px;border-radius:2px;overflow:hidden}
 #timerBar i{display:block;height:100%;background:#ffd76a;width:0}
 #bottom{padding:22px 6px 10px;display:flex;flex-direction:column;gap:6px;z-index:3;position:relative}
@@ -127,7 +127,7 @@ input::placeholder{color:rgba(255,255,255,.5)}
 .card.tr{box-shadow:0 1px 1px rgba(0,0,0,.25),0 4px 10px rgba(0,0,0,.35),0 0 0 2px rgba(255,215,106,.7)}
 @keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
 .play.new .card{animation:pop .25s ease-out}
-.mini{display:flex}.mini .card{--cw:14px;margin-left:-8px;box-shadow:0 1px 2px rgba(0,0,0,.4)}
+.mini{display:flex}.mini .card{--cw:clamp(16px,3.2vh,28px);margin-left:calc(var(--cw)*-.55);box-shadow:0 1px 2px rgba(0,0,0,.4)}
 /* overlay */
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:30;padding:16px}
 .ov.on{display:flex}
@@ -358,10 +358,10 @@ function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','
 
 /* ---------- game ---------- */
 function relPos(rel,size){
-  const P4=[[50,100],[9,46],[50,7],[91,46]];
-  const P6=[[50,100],[9,66],[9,24],[50,7],[91,24],[91,66]];
-  const P2=[[50,100],[50,7]];
-  const P8=[[50,100],[9,74],[9,46],[22,13],[50,7],[78,13],[91,46],[91,74]];
+  const P4=[[50,100],[9,46],[50,11],[91,46]];
+  const P6=[[50,100],[9,66],[9,26],[50,11],[91,26],[91,66]];
+  const P2=[[50,100],[50,11]];
+  const P8=[[50,100],[9,74],[9,46],[22,16],[50,11],[78,16],[91,46],[91,74]];
   return ({2:P2,4:P4,6:P6,8:P8})[size][rel];
 }
 function sortHand(h,trump){
@@ -416,13 +416,14 @@ function renderGame(){
       el.appendChild(who);el.appendChild(cs);pb.appendChild(el);
     });
   }
+  const np=T?T.plays.length:0, nc=T?T.n:1; pb.style.setProperty('--pw',`min(${np>4||nc>2?11:15}vw,${np>4?8:10.5}vh,${np>4||nc>2?72:96}px)`);
   prevPlays=T?T.plays.length:0;
   // hand
   const mh=$('myHand');mh.innerHTML='';
   const hand=sortHand(G.hand,G.trump);
   SEL=SEL.filter(id=>hand.some(c=>c.id===id));
   const n=Math.max(4,hand.length);
-  mh.style.setProperty('--cw',`min(${Math.floor(88/n)}vw,92px)`);
+  mh.style.setProperty('--cw',`min(${Math.floor(90/n)}vw,17vh,140px)`);
   hand.forEach(c=>{const e=cardEl(c);e.classList.add('mine');if(G.trump&&c.s===G.trump)e.classList.add('tr');if(SEL.includes(c.id))e.classList.add('sel');e.onclick=()=>toggle(c);mh.appendChild(e);});
   // action
   const my=G.turn===you&&G.phase==='play';

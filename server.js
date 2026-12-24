@@ -234,13 +234,26 @@ async function tg(method, body) {
 }
 async function handleUpdate(u) {
   const m = u.message; if (!m || !m.text) return;
-  if (!m.text.startsWith('/start')) return;
-  const payload = (m.text.split(' ')[1] || '').replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(0, 8);
-  const url = PUBLIC_URL + '/' + (payload ? '?r=' + payload : '');
-  const text = payload
-    ? `🃏 Sizni <b>Bura</b> karta öyiniga taklif qilişdi!\nXona: <b>${payload}</b>\n\nPastdagi tugmani bosing.`
-    : '🃏 <b>Bura</b> — döstlar bilan juft bölib öynaladigan karta öyini.\n\nPastdagi tugmani bosing, xona oçing va döstlaringizni taklif qiling.';
-  await tg('sendMessage', { chat_id: m.chat.id, text, parse_mode: 'HTML', reply_markup: { inline_keyboard: [[{ text: payload ? '🃏 Xonaga kiriş' : '🃏 Öyinni oçiş', web_app: { url } }]] } });
+  const t = m.text.trim();
+  const btnNew = { text: '➕ Xona yaratiş', web_app: { url: PUBLIC_URL + '/?go=new' } };
+  const btnJoin = { text: '🔑 Xonaga kiriş', web_app: { url: PUBLIC_URL + '/?go=join' } };
+  let payload = '';
+  if (t.startsWith('/start')) payload = (t.split(' ')[1] || '').replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(0, 8);
+  else if (/^[A-Za-z0-9]{4,6}$/.test(t)) {
+    payload = t.toUpperCase();
+    if (!rooms.has(payload)) {
+      await tg('sendMessage', { chat_id: m.chat.id, text: `❌ <b>${payload}</b> kodli xona topilmadi. Kodni tekşirib qayta yozing yoki yangi xona yarating.`, parse_mode: 'HTML', reply_markup: { inline_keyboard: [[btnNew], [btnJoin]] } });
+      return;
+    }
+  } else if (t.startsWith('/')) payload = '';
+  else return;
+  if (payload) {
+    await tg('sendMessage', { chat_id: m.chat.id, text: `🃏 Sizni <b>Bura</b> karta öyiniga taklif qilişdi!\nXona: <b>${payload}</b>\n\nPastdagi tugmani bosing.`, parse_mode: 'HTML', reply_markup: { inline_keyboard: [[{ text: '🃏 ' + payload + ' xonasiga kiriş', web_app: { url: PUBLIC_URL + '/?r=' + payload } }], [btnNew]] } });
+    return;
+  }
+  await tg('sendMessage', { chat_id: m.chat.id, parse_mode: 'HTML',
+    text: '🃏 <b>Bura</b> — döstlar bilan juft bölib öynaladigan karta öyini.\n\n➕ <b>Xona yaratiş</b> — 2, 4, 6 yoki 8 kişilik xona oçib, döstlaringizni taklif qilasiz.\n🔑 <b>Xonaga kiriş</b> — döstingiz yuborgan xona kodini yozasiz.\n\nXona kodini şu yerga yozib yuborsangiz ham böladi.',
+    reply_markup: { inline_keyboard: [[btnNew], [btnJoin]] } });
 }
 const HOOK_PATH = '/tg/' + crypto.createHash('sha256').update('hook' + BOT_TOKEN).digest('hex').slice(0, 24);
 app.post(HOOK_PATH, express.json(), (req, res) => { res.sendStatus(200); handleUpdate(req.body || {}).catch(e => console.error('tg', e.message)); });

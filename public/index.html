@@ -39,7 +39,7 @@ input{font:inherit;font-size:16px;padding:12px 14px;border-radius:12px;border:1p
 input::placeholder{color:rgba(255,255,255,.5)}
 .panel{background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:16px}
 /* home */
-#home{align-items:center;justify-content:center;gap:18px;padding:24px}
+#home{align-items:center;justify-content:safe center;gap:14px;padding:20px;overflow-y:auto}#home>*{flex-shrink:0}#home .fan{height:100px!important}
 #home .fan{position:relative;height:120px;width:220px;margin-bottom:6px}
 #home .fan .card{position:absolute;left:80px;top:0;transform-origin:50% 120%}
 #home .col{display:flex;flex-direction:column;gap:10px;width:min(100%,360px)}
@@ -152,6 +152,7 @@ input::placeholder{color:rgba(255,255,255,.5)}
 .box .ad{background:linear-gradient(135deg,#fff3cf,#f3e4bd);border-color:#d9a92b;color:#3a2306;margin-top:10px}
 .box .ad .t{color:#8a5a00}
 .err{color:#ffb4b4;font-size:13px;min-height:16px;text-align:center}
+.box{display:flex;flex-direction:column;gap:8px;background:rgba(0,0,0,.18);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:12px}.box.focus{border-color:#e9c46a;box-shadow:0 0 0 2px rgba(233,196,106,.35)}.boxT{font-weight:700;text-align:center;font-size:14px;color:#f4e9c8}
 </style>
 </head>
 <body>
@@ -164,7 +165,8 @@ input::placeholder{color:rgba(255,255,255,.5)}
   <div class="sub">Döstlar bilan juft bölib öynang</div>
   <div class="col">
     <input id="nameIn" placeholder="Ismingiz" maxlength="24" style="display:none">
-    <div class="sub" style="text-align:center;margin-top:4px">Xona oçiş — necha kişi öynaydi?</div>
+    <div id="createBox" class="box">
+    <div class="boxT">➕ Xona yaratiş — necha kişi öynaydi?</div>
     <div class="row">
       <button class="btn" data-create="2"><b style="font-size:20px">2</b> kişi<br><small>yakkama-yakka</small></button>
       <button class="btn" data-create="4"><b style="font-size:20px">4</b> kişi<br><small>2 juft</small></button>
@@ -173,9 +175,13 @@ input::placeholder{color:rgba(255,255,255,.5)}
       <button class="btn" data-create="6"><b style="font-size:20px">6</b> kişi<br><small>3 juft</small></button>
       <button class="btn" data-create="8"><b style="font-size:20px">8</b> kişi<br><small>4 juft</small></button>
     </div>
+    </div>
+    <div id="joinBox" class="box">
+    <div class="boxT">🔑 Xonaga kiriş — döstingiz yuborgan kod</div>
     <div class="row" style="align-items:center">
       <input id="codeIn" placeholder="Xona kodi" maxlength="6" style="text-transform:uppercase;flex:1.3">
       <button class="btn ghost" id="joinBtn">Kiriş</button>
+    </div>
     </div>
     <div class="err" id="homeErr"></div>
     <button class="btn ghost sm" data-rules>Qoidalar</button>
@@ -305,9 +311,15 @@ socket.on('connect',()=>{
   const sp=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.start_param;
   const q=new URLSearchParams(location.search).get('r');
   const code=(sp||q||store.get('bk_room')||'').toUpperCase();
-  if(code && (inTg || store.get('bk_name'))) joinRoom(code);
+  const go=new URLSearchParams(location.search).get('go');
+  if(code && !go && (inTg || store.get('bk_name'))) joinRoom(code);
   else if(inTg) hello();
 });
+(function(){
+  const go=new URLSearchParams(location.search).get('go');
+  if(go==='join'){ $('createBox').style.display='none'; $('joinBox').classList.add('focus'); setTimeout(()=>$('codeIn').focus(),300); }
+  if(go==='new'){ $('joinBox').style.display='none'; $('createBox').classList.add('focus'); }
+})();
 
 /* ---------- lobby ---------- */
 $('inviteBtn').onclick=()=>invite();

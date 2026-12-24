@@ -6,8 +6,8 @@
 // - Kuch: 6 7 8 9 J Q K 10 A. Ballar: A 11, 10 10, K 4, Q 3, J 2 (jami 120).
 // - Yurish: bir xil mastdagi 1, 2 yoki 3 karta; 4 ta bir xil mast — bura. Burani ham kuchi yetsa urish mumkin.
 // - Qolganlar navbat bilan aynan shuncha karta qo'yadi. Eng kuchli urgan oladi, urolmagan yopib beradi.
-// - Raund oxiri: eng ko'p yiqqan juft yutadi (0). Qolganlar: karta olmagan 6, 20 dan kam 4, 20–40 — 2, 40 dan ko'p — 0.
-//   2 kishida: karta olmagan 6, 30 dan kam 4, 60 dan kam 2.
+// - Raund oxiri: eng ko'p yiqqan tomon yutadi (0). Ulush = 120 / tomonlar soni (60, 40 yoki 30).
+//   Qolganlar: karta olmagan 6, ulushning yarmidan kam 4, ulushdan kam 2, ulush yoki ko'p — 0.
 // - Urishga kuchi yetsa ham o'yinchi xohlasa yopib berishi mumkin.
 // - 12 jarimaga yetgan juftlik o'yindan chiqadi. Bitta juft qolganda o'yin tugaydi.
 
@@ -195,14 +195,12 @@ class Game {
     const tops = live.filter(r => r.points === max);
     live.forEach(r => {
       if (r.points === max) { r.win = tops.length === 1; return; }
+      // ulush: 120 ball tomonlar soniga teng bo'linadi (2 tomon — 60, 3 — 40, 4 — 30)
+      const share = 120 / this.nTeams;
       if (r.cards === 0) r.pen = 6;
-      else if (this.size === 2) {
-        // yakkama-yakka: 30 dan kam — 4, 60 dan kam — 2
-        r.pen = r.points < 30 ? 4 : (r.points < 60 ? 2 : 0);
-      }
-      else if (r.points < 20) r.pen = 4;
-      else if (r.points > 40) r.pen = 0;
-      else r.pen = 2;
+      else if (r.points < share / 2) r.pen = 4;
+      else if (r.points < share) r.pen = 2;
+      else r.pen = 0;
     });
     const newlyOut = [];
     live.forEach(r => {

@@ -232,30 +232,38 @@ async function tg(method, body) {
   const r = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
   return r.json();
 }
+async function handleUpdate(u) {
+  const m = u.message; if (!m || !m.text) return;
+  if (!m.text.startsWith('/start')) return;
+  const payload = (m.text.split(' ')[1] || '').replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(0, 8);
+  const url = PUBLIC_URL + '/' + (payload ? '?r=' + payload : '');
+  const text = payload
+    ? `🃏 Sizni Burkozel öyiniga taklif qilişdi!\nXona: <b>${payload}</b>\n\nPastdagi tugmani bosing.`
+    : '🃏 <b>Burkozel</b> — döstlar bilan juft bölib öynaladigan karta öyini.\n\nPastdagi tugmani bosing, xona oçing va döstlaringizni taklif qiling.';
+  await tg('sendMessage', { chat_id: m.chat.id, text, parse_mode: 'HTML', reply_markup: { inline_keyboard: [[{ text: payload ? '🃏 Xonaga kiriş' : '🃏 Öyinni oçiş', web_app: { url } }]] } });
+}
+const HOOK_PATH = '/tg/' + crypto.createHash('sha256').update('hook' + BOT_TOKEN).digest('hex').slice(0, 24);
+app.post(HOOK_PATH, express.json(), (req, res) => { res.sendStatus(200); handleUpdate(req.body || {}).catch(e => console.error('tg', e.message)); });
 async function botLoop() {
-  if (!BOT_TOKEN || !PUBLIC_URL) { console.log('Telegram bot o\u2018chiq (TELEGRAM_BOT_TOKEN yoki PUBLIC_URL yo\u2018q)'); return; }
+  if (!BOT_TOKEN || !PUBLIC_URL) { console.log('Telegram bot öçiq (TELEGRAM_BOT_TOKEN yoki PUBLIC_URL yöq)'); return; }
+  const mode = process.env.TG_MODE || 'webhook';
   try {
     const me = await tg('getMe'); if (me.ok) BOT_USERNAME = me.result.username;
     await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Öynaş', web_app: { url: PUBLIC_URL + '/' } } });
     await tg('setMyCommands', { commands: [{ command: 'start', description: 'Öyinni oçiş' }] });
-    console.log('Bot:', BOT_USERNAME);
+    if (mode === 'webhook') {
+      const r = await tg('setWebhook', { url: PUBLIC_URL + HOOK_PATH, allowed_updates: ['message'], drop_pending_updates: false });
+      console.log('Bot:', BOT_USERNAME, 'webhook', r.ok);
+      return;
+    }
+    await tg('deleteWebhook', {});
+    console.log('Bot:', BOT_USERNAME, 'polling');
   } catch (e) { console.error('bot init', e.message); }
   let offset = 0;
   for (;;) {
     try {
       const r = await tg('getUpdates', { offset, timeout: 50, allowed_updates: ['message'] });
-      if (r.ok) for (const u of r.result) {
-        offset = u.update_id + 1;
-        const m = u.message; if (!m || !m.text) continue;
-        if (m.text.startsWith('/start')) {
-          const payload = (m.text.split(' ')[1] || '').replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(0, 8);
-          const url = PUBLIC_URL + '/' + (payload ? '?r=' + payload : '');
-          const text = payload
-            ? `🃏 Sizni Burkozel öyiniga taklif qilişdi!\nXona: <b>${payload}</b>\n\nPastdagi tugmani bosing.`
-            : '🃏 <b>Burkozel</b> — döstlar bilan juft bölib öynaladigan karta öyini.\n\nPastdagi tugmani bosing, xona oçing va döstlaringizni taklif qiling.';
-          await tg('sendMessage', { chat_id: m.chat.id, text, parse_mode: 'HTML', reply_markup: { inline_keyboard: [[{ text: payload ? '🃏 Xonaga kiriş' : '🃏 Öyinni oçiş', web_app: { url } }]] } });
-        }
-      }
+      if (r.ok) for (const u of r.result) { offset = u.update_id + 1; await handleUpdate(u); }
     } catch (e) { await new Promise(r => setTimeout(r, 3000)); }
   }
 }

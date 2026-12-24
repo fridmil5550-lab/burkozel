@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Burkozel</title>
+<title>bura.uz</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="/socket.io/socket.io.min.js"></script>
 <style>
@@ -134,6 +134,17 @@ input::placeholder{color:rgba(255,255,255,.5)}
 .box td.r,.box th.r{text-align:right}
 .box .btn{width:100%;margin-top:8px}
 .big{font-size:42px;text-align:center}
+/* reklama */
+.ad{display:none;position:relative;border-radius:14px;overflow:hidden;text-decoration:none;color:inherit;background:linear-gradient(135deg,rgba(255,215,106,.16),rgba(0,0,0,.25));border:1.5px dashed rgba(255,215,106,.55);padding:12px 14px 10px;text-align:center}
+.ad.on{display:block}
+.ad .lbl{position:absolute;top:5px;right:8px;font-size:9px;letter-spacing:1px;opacity:.6;text-transform:uppercase}
+.ad .t{font-weight:700;font-size:14px;color:#ffd76a}
+.ad .s{font-size:12px;opacity:.85;margin-top:2px}
+.ad img{display:block;width:100%;height:auto;border-radius:10px}
+.ad.has-img{padding:0;border-style:solid}
+.ad.slim{margin:6px 10px 0;padding:6px 10px}.ad.slim .t{font-size:12px}.ad.slim .s{display:none}
+.box .ad{background:linear-gradient(135deg,#fff3cf,#f3e4bd);border-color:#d9a92b;color:#3a2306;margin-top:10px}
+.box .ad .t{color:#8a5a00}
 .err{color:#ffb4b4;font-size:13px;min-height:16px;text-align:center}
 </style>
 </head>
@@ -143,7 +154,7 @@ input::placeholder{color:rgba(255,255,255,.5)}
 <!-- HOME -->
 <div class="screen on" id="home">
   <div class="fan" id="fan"></div>
-  <h1>Burkozel</h1>
+  <h1>bura<span style="color:#ffd76a">.uz</span></h1>
   <div class="sub">Döstlar bilan juft bölib öynang</div>
   <div class="col">
     <input id="nameIn" placeholder="Ismingiz" maxlength="24" style="display:none">
@@ -157,6 +168,7 @@ input::placeholder{color:rgba(255,255,255,.5)}
     </div>
     <div class="err" id="homeErr"></div>
     <button class="btn ghost sm" data-rules>Qoidalar</button>
+    <div class="ad" id="adHome"></div>
   </div>
 </div>
 
@@ -173,11 +185,13 @@ input::placeholder{color:rgba(255,255,255,.5)}
     <button class="btn" id="startBtn" style="flex:2">Boşlaş</button>
   </div>
   <button class="btn ghost sm" data-rules>Qoidalar</button>
+  <div class="ad" id="adLobby" style="width:min(100%,420px)"></div>
 </div>
 
 <!-- GAME -->
 <div class="screen" id="game">
   <div id="topbar"><div id="teamsBar"></div><button class="btn ghost sm" data-rules>?</button></div>
+  <div class="ad slim" id="adGame"></div>
   <div id="tableArea">
     <div id="deckBox"><div id="deckCards"></div><div id="trumpBox"><span>Zot</span><b id="trumpS">?</b></div></div>
     <div id="center"><div id="plays"></div></div>
@@ -197,7 +211,7 @@ input::placeholder{color:rgba(255,255,255,.5)}
 <div id="toast"></div>
 
 <div class="ov" id="rules"><div class="box">
-  <h2>Burkozel qoidalari</h2>
+  <h2>bura.uz — öyin qoidalari</h2>
   <ul>
     <li>Juft bölib öynaladi: 4 kişi (2 juft) yoki 6 kişi (3 juft). Şerigingiz qarşingizda öltiradi.</li>
     <li>36 ta karta, har kimga 4 tadan. Qolgan kartalarning eng tagidagisi yopiq turadi — oxirida kimning navbati kelsa öşa oladi va uning masti <b>zot</b> böladi. Ungaça zot yöq.</li>
@@ -282,10 +296,10 @@ socket.on('connect',()=>{
 $('inviteBtn').onclick=()=>{
   if(!ST)return; const code=ST.room.code;
   const link=CFG.bot?(CFG.app?`https://t.me/${CFG.bot}/${CFG.app}?startapp=${code}`:`https://t.me/${CFG.bot}?start=${code}`):`${location.origin}/?r=${code}`;
-  const text=`🃏 Burkozel öynaymiz! Xona: ${code}`;
+  const text=`🃏 bura.uz — karta öynaymiz! Xona: ${code}`;
   const share=`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
   if(tg&&tg.openTelegramLink&&inTg) tg.openTelegramLink(share);
-  else if(navigator.share) navigator.share({title:'Burkozel',text,url:link}).catch(()=>{});
+  else if(navigator.share) navigator.share({title:'bura.uz',text,url:link}).catch(()=>{});
   else {navigator.clipboard&&navigator.clipboard.writeText(link);toast('Havola nusxalandi');}
 };
 $('leaveBtn').onclick=()=>{socket.emit('leave');store.set('bk_room','');ST=null;show('home');};
@@ -418,8 +432,9 @@ function showResult(){
   $('resultBox').innerHTML=`<h2>${title}</h2><div class="big">${icon}</div>
     <p>${res.trump?`Zot: <b style="color:${isRed(res.trump)?'#c4161c':'#111'}">${res.trump}</b>`:''}</p>
     <table><tr><th>Juft</th><th class="r">Ball</th><th class="r">Jarima</th><th class="r">Jami</th></tr>${rows}</table>
-    ${G.phase==='gameOver'?(host?'<button class="btn" id="nextBtn">Yangi öyin</button>':'<p>Xona egasi yangi öyin boşlaşi mumkin.</p>'):`<button class="btn" id="nextBtn">Keyingi raund${left?` (${left})`:''}</button>`}`;
+    ${resultAd()}${G.phase==='gameOver'?(host?'<button class="btn" id="nextBtn">Yangi öyin</button>':'<p>Xona egasi yangi öyin boşlaşi mumkin.</p>'):`<button class="btn" id="nextBtn">Keyingi raund${left?` (${left})`:''}</button>`}`;
   $('result').classList.add('on');
+  if($('adResult')){const a=ADS.result;$('adResult').onclick=()=>{if(a&&a.link){if(tg&&inTg&&/^https:\/\/t\.me\//.test(a.link)&&tg.openTelegramLink)tg.openTelegramLink(a.link);else if(tg&&inTg&&tg.openLink)tg.openLink(a.link);else window.open(a.link,'_blank');}};}
   const nb=$('nextBtn');if(nb)nb.onclick=()=>socket.emit('next');
 }
 function toggle(c){
@@ -502,6 +517,22 @@ socket.on('voice',v=>{
   if(el){const b=document.createElement('div');b.className='bubble';b.textContent=`🎤 ${v.dur||1}s ▶`;b.onclick=()=>a.play().catch(()=>{});el.appendChild(b);setTimeout(()=>b.remove(),12000);}
   else if(!mine) toast(`🎤 ${esc(v.name)}`,1500);
 });
+
+/* ---------- reklama ---------- */
+let ADS={};
+fetch('/ads').then(r=>r.json()).then(a=>{ADS=a||{};fillAd('adHome','home');fillAd('adLobby','lobby');fillAd('adGame','game');}).catch(()=>{});
+function adHtml(a){
+  if(a.image) return `<span class="lbl" style="color:#fff;text-shadow:0 1px 2px #000">Reklama</span><img src="${esc(a.image)}" alt="${esc(a.text||'Reklama')}">`;
+  return `<span class="lbl">Reklama</span><div class="t">${esc(a.text||'')}</div>${a.sub?`<div class="s">${esc(a.sub)}</div>`:''}`;
+}
+function fillAd(id,slot){
+  const el=$(id); if(!el) return; const a=ADS[slot];
+  if(!a){el.classList.remove('on');return;}
+  el.innerHTML=adHtml(a); el.classList.add('on'); el.classList.toggle('has-img',!!a.image);
+  el.onclick=()=>{ if(!a.link) return; if(tg&&inTg&&/^https:\/\/t\.me\//.test(a.link)&&tg.openTelegramLink) tg.openTelegramLink(a.link); else if(tg&&inTg&&tg.openLink) tg.openLink(a.link); else window.open(a.link,'_blank'); };
+  el.style.cursor=a.link?'pointer':'default';
+}
+function resultAd(){ const a=ADS.result; return a?`<div class="ad on${a.image?' has-img':''}" id="adResult">${adHtml(a)}</div>`:''; }
 
 /* rules */
 document.querySelectorAll('[data-rules]').forEach(b=>b.onclick=()=>$('rules').classList.add('on'));

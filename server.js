@@ -17,6 +17,13 @@ const APP_SHORT = process.env.APP_SHORT_NAME || ''; // BotFather /newapp qisqa n
 const app = express();
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h' }));
 app.get('/config', (req, res) => res.json({ bot: BOT_USERNAME, app: APP_SHORT, turnSec: TURN_SEC }));
+app.get('/ads', (req, res) => {
+  let ads = {};
+  try { ads = JSON.parse(require('fs').readFileSync(path.join(__dirname, 'ads.json'), 'utf8')); } catch (e) {}
+  try { if (process.env.ADS_JSON) Object.assign(ads, JSON.parse(process.env.ADS_JSON)); } catch (e) {}
+  delete ads._izoh;
+  res.set('cache-control', 'no-cache').json(ads);
+});
 app.get('/health', (req, res) => res.json({ ok: true, rooms: rooms.size }));
 const server = http.createServer(app);
 const io = new Server(server, { maxHttpBufferSize: 1.5e6, cors: { origin: '*' } });
@@ -238,8 +245,8 @@ async function handleUpdate(u) {
   const payload = (m.text.split(' ')[1] || '').replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(0, 8);
   const url = PUBLIC_URL + '/' + (payload ? '?r=' + payload : '');
   const text = payload
-    ? `🃏 Sizni Burkozel öyiniga taklif qilişdi!\nXona: <b>${payload}</b>\n\nPastdagi tugmani bosing.`
-    : '🃏 <b>Burkozel</b> — döstlar bilan juft bölib öynaladigan karta öyini.\n\nPastdagi tugmani bosing, xona oçing va döstlaringizni taklif qiling.';
+    ? `🃏 Sizni <b>bura.uz</b> karta öyiniga taklif qilişdi!\nXona: <b>${payload}</b>\n\nPastdagi tugmani bosing.`
+    : '🃏 <b>bura.uz</b> — döstlar bilan juft bölib öynaladigan karta öyini.\n\nPastdagi tugmani bosing, xona oçing va döstlaringizni taklif qiling.';
   await tg('sendMessage', { chat_id: m.chat.id, text, parse_mode: 'HTML', reply_markup: { inline_keyboard: [[{ text: payload ? '🃏 Xonaga kiriş' : '🃏 Öyinni oçiş', web_app: { url } }]] } });
 }
 const HOOK_PATH = '/tg/' + crypto.createHash('sha256').update('hook' + BOT_TOKEN).digest('hex').slice(0, 24);
@@ -268,4 +275,4 @@ async function botLoop() {
   }
 }
 
-server.listen(PORT, () => { console.log('Burkozel server', PORT); botLoop(); });
+server.listen(PORT, () => { console.log('bura.uz server', PORT); botLoop(); });

@@ -8,7 +8,7 @@ const { Game } = require('./game');
 
 const PORT = process.env.PORT || 3000;
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
-const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/+$/, '');
+const PUBLIC_URL = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/+$/, '');
 const TURN_SEC = +(process.env.TURN_SEC || 40);
 const ALLOW_GUEST = process.env.ALLOW_GUEST !== '0';
 let BOT_USERNAME = process.env.BOT_USERNAME || '';

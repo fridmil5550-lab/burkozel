@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>bura.uz</title>
+<title>Bura</title>
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-192.png">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -160,7 +160,7 @@ input::placeholder{color:rgba(255,255,255,.5)}
 <!-- HOME -->
 <div class="screen on" id="home">
   <div class="fan" id="fan"></div>
-  <h1>bura<span style="color:#ffd76a">.uz</span></h1>
+  <h1>Bura</h1>
   <div class="sub">Döstlar bilan juft bölib öynang</div>
   <div class="col">
     <input id="nameIn" placeholder="Ismingiz" maxlength="24" style="display:none">
@@ -217,7 +217,7 @@ input::placeholder{color:rgba(255,255,255,.5)}
 <div id="toast"></div>
 
 <div class="ov" id="rules"><div class="box">
-  <h2>bura.uz — öyin qoidalari</h2>
+  <h2>Bura — öyin qoidalari</h2>
   <ul>
     <li>Juft bölib öynaladi: 4 kişi (2 juft) yoki 6 kişi (3 juft). Şerigingiz qarşingizda öltiradi.</li>
     <li>36 ta karta, har kimga 4 tadan. Keyingi karta oçiladi — bu <b>1-zot</b>. Uning tagida bitta yopiq karta qoladi, qolgan kartalar ustida turadi.</li><li>Oxirgi yopiq kartani kim olsa, uni oçib zotni aytadi: uning masti <b>2-zot</b> böladi, 1-zot esa öz kuçini yöqotib oddiy mastga aylanadi.</li>
@@ -303,10 +303,10 @@ $('inviteBtn').onclick=()=>invite();
 function invite(){
   if(!ST)return; const code=ST.room.code;
   const link=CFG.bot?(CFG.app?`https://t.me/${CFG.bot}/${CFG.app}?startapp=${code}`:`https://t.me/${CFG.bot}?start=${code}`):`${location.origin}/?r=${code}`;
-  const text=`🃏 bura.uz — karta öynaymiz! Xona: ${code}`;
+  const text=`🃏 Bura öynaymiz! Xona: ${code}`;
   const share=`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
   if(tg&&tg.openTelegramLink&&inTg) tg.openTelegramLink(share);
-  else if(navigator.share) navigator.share({title:'bura.uz',text,url:link}).catch(()=>{});
+  else if(navigator.share) navigator.share({title:'Bura',text,url:link}).catch(()=>{});
   else {navigator.clipboard&&navigator.clipboard.writeText(link);toast('Havola nusxalandi');}
 }
 $('leaveBtn').onclick=()=>{socket.emit('leave');store.set('bk_room','');ST=null;show('home');};

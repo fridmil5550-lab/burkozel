@@ -238,8 +238,8 @@ async function handleUpdate(u) {
   const payload = (m.text.split(' ')[1] || '').replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(0, 8);
   const url = PUBLIC_URL + '/' + (payload ? '?r=' + payload : '');
   const text = payload
-    ? `🃏 Sizni <b>bura.uz</b> karta öyiniga taklif qilişdi!\nXona: <b>${payload}</b>\n\nPastdagi tugmani bosing.`
-    : '🃏 <b>bura.uz</b> — döstlar bilan juft bölib öynaladigan karta öyini.\n\nPastdagi tugmani bosing, xona oçing va döstlaringizni taklif qiling.';
+    ? `🃏 Sizni <b>Bura</b> karta öyiniga taklif qilişdi!\nXona: <b>${payload}</b>\n\nPastdagi tugmani bosing.`
+    : '🃏 <b>Bura</b> — döstlar bilan juft bölib öynaladigan karta öyini.\n\nPastdagi tugmani bosing, xona oçing va döstlaringizni taklif qiling.';
   await tg('sendMessage', { chat_id: m.chat.id, text, parse_mode: 'HTML', reply_markup: { inline_keyboard: [[{ text: payload ? '🃏 Xonaga kiriş' : '🃏 Öyinni oçiş', web_app: { url } }]] } });
 }
 const HOOK_PATH = '/tg/' + crypto.createHash('sha256').update('hook' + BOT_TOKEN).digest('hex').slice(0, 24);
@@ -268,4 +268,4 @@ async function botLoop() {
   }
 }
 
-server.listen(PORT, () => { console.log('bura.uz server', PORT); botLoop(); });
+server.listen(PORT, () => { console.log('Bura server', PORT); botLoop(); });

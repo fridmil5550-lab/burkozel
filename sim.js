@@ -1,6 +1,6 @@
 const {Game,sum}=require('./game');
 let games=0,rounds=0,trumpRevealed=0,stuck=0,bura=0;
-for(const size of [4,6]) for(let g=0;g<300;g++){
+for(const size of [2,4,6,8]) for(let g=0;g<300;g++){
   const G=new Game(size,Array.from({length:size},(_,i)=>'B'+i)); G.startRound(); games++;
   let guard=0;
   while(G.phase!=='gameOver'&&guard++<5000){

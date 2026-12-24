@@ -11,7 +11,7 @@
 <style>
 :root{
   --cw:min(17vw,84px); --ch:calc(var(--cw)*1.42);
-  --t0:#f2c14e; --t1:#4ecdf2; --t2:#f27ab0;
+  --t0:#f2c14e; --t1:#4ecdf2; --t2:#f27ab0; --t3:#8fe27a;
   --felt1:#1f7a4a; --felt2:#0b4227; --wood:#5a3519;
 }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -50,12 +50,12 @@ input::placeholder{color:rgba(255,255,255,.5)}
 .code{font:700 44px Georgia,serif;letter-spacing:8px;color:#ffd76a;text-shadow:0 2px 6px rgba(0,0,0,.5)}
 .seats{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;width:min(100%,420px)}
 .seat{min-width:0;display:flex;align-items:center;gap:10px;padding:10px;border-radius:14px;background:rgba(0,0,0,.25);border:2px solid transparent;min-height:58px}
-.seat.t0{border-color:var(--t0)}.seat.t1{border-color:var(--t1)}.seat.t2{border-color:var(--t2)}
+.seat.t0{border-color:var(--t0)}.seat.t1{border-color:var(--t1)}.seat.t2{border-color:var(--t2)}.seat.t3{border-color:var(--t3)}
 .seat .nm{flex:1;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .seat .x{opacity:.7;font-size:12px}
 .av{width:36px;height:36px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;color:#2a1a0a;background:#e8dcc0;overflow:hidden;background-size:cover;background-position:center}
 .tag{font-size:11px;padding:2px 7px;border-radius:99px;color:#1b1206;font-weight:700}
-.tag.t0{background:var(--t0)}.tag.t1{background:var(--t1)}.tag.t2{background:var(--t2)}
+.tag.t0{background:var(--t0)}.tag.t1{background:var(--t1)}.tag.t2{background:var(--t2)}.tag.t3{background:var(--t3)}
 /* game */
 #game{padding:0}
 #topbar{display:flex;gap:6px;align-items:center;justify-content:space-between;padding:8px 10px 0;font-size:12px;position:relative;z-index:3}
@@ -164,9 +164,14 @@ input::placeholder{color:rgba(255,255,255,.5)}
   <div class="sub">Döstlar bilan juft bölib öynang</div>
   <div class="col">
     <input id="nameIn" placeholder="Ismingiz" maxlength="24" style="display:none">
+    <div class="sub" style="text-align:center;margin-top:4px">Xona oçiş — necha kişi öynaydi?</div>
     <div class="row">
-      <button class="btn" data-create="4">Xona oçiş<br><small>4 kişi · 2 juft</small></button>
-      <button class="btn" data-create="6">Xona oçiş<br><small>6 kişi · 3 juft</small></button>
+      <button class="btn" data-create="2"><b style="font-size:20px">2</b> kişi<br><small>yakkama-yakka</small></button>
+      <button class="btn" data-create="4"><b style="font-size:20px">4</b> kişi<br><small>2 juft</small></button>
+    </div>
+    <div class="row">
+      <button class="btn" data-create="6"><b style="font-size:20px">6</b> kişi<br><small>3 juft</small></button>
+      <button class="btn" data-create="8"><b style="font-size:20px">8</b> kişi<br><small>4 juft</small></button>
     </div>
     <div class="row" style="align-items:center">
       <input id="codeIn" placeholder="Xona kodi" maxlength="6" style="text-transform:uppercase;flex:1.3">
@@ -219,7 +224,7 @@ input::placeholder{color:rgba(255,255,255,.5)}
 <div class="ov" id="rules"><div class="box">
   <h2>Bura — öyin qoidalari</h2>
   <ul>
-    <li>Juft bölib öynaladi: 4 kişi (2 juft) yoki 6 kişi (3 juft). Şerigingiz qarşingizda öltiradi.</li>
+    <li>2 kişi yakkama-yakka yoki 4, 6, 8 kişi juft bölib (2, 3, 4 juft) öynaladi. Şerigingiz qarşingizda öltiradi.</li>
     <li>36 ta karta, har kimga 4 tadan. Keyingi karta oçiladi — bu <b>1-zot</b>. Uning tagida bitta yopiq karta qoladi, qolgan kartalar ustida turadi.</li><li>Oxirgi yopiq kartani kim olsa, uni oçib zotni aytadi: uning masti <b>2-zot</b> böladi, 1-zot esa öz kuçini yöqotib oddiy mastga aylanadi.</li>
     <li>Kuçi: 6, 7, 8, 9, J, Q, K, 10, A. Ballar: A — 11, 10 — 10, K — 4, Q — 3, J — 2 (jami 120).</li>
     <li>Bir xil mastdagi 1, 2 yoki 3 ta karta bilan yuriladi. 4 ta bir xil mast — <b>bura</b>: hamma 4 tadan karta beradi. Kuçi yetsa burani ham uriş mumkin.</li>
@@ -311,16 +316,18 @@ function invite(){
 }
 $('leaveBtn').onclick=()=>{socket.emit('leave');store.set('bk_room','');ST=null;show('home');};
 $('startBtn').onclick=()=>socket.emit('start',{},r=>{if(r&&r.error)$('lbErr').textContent=r.error;});
-function teamOf(i,size){return i%(size/2);}
+function nTeams(size){return size===2?2:size/2;}
+function teamOf(i,size){return i%nTeams(size);}
+function teamName(t,size){return size===2?`${t+1}-öyinçi`:`${t+1}-juft`;}
 function initials(n){return (n||'?').trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase();}
 function avatar(s){const d=document.createElement('div');d.className='av';if(s&&s.photo){d.style.backgroundImage=`url("${s.photo}")`;}else d.textContent=s?(s.bot?'🤖':initials(s.name)):'+';return d;}
 function renderLobby(){
   const R=ST.room, host=ME&&R.host===ME.key;
   $('lbCode').textContent=R.code;
-  $('lbInfo').textContent=`${R.size} kişi · ${R.size/2} juft · şeriklar bir xil rangda`;
+  $('lbInfo').textContent=R.size===2?'2 kişi · yakkama-yakka':`${R.size} kişi · ${R.size/2} juft · şeriklar bir xil rangda`;
   const box=$('seats');box.innerHTML='';
   // tartib: jamoalar bo'yicha
-  const order=[];for(let t=0;t<R.size/2;t++)for(let i=0;i<R.size;i++)if(teamOf(i,R.size)===t)order.push(i);
+  const order=[];for(let t=0;t<nTeams(R.size);t++)for(let i=0;i<R.size;i++)if(teamOf(i,R.size)===t)order.push(i);
   order.forEach(i=>{
     const s=R.seats[i],t=teamOf(i,R.size);
     const el=document.createElement('div');el.className='seat t'+t;
@@ -328,7 +335,7 @@ function renderLobby(){
     const nm=document.createElement('div');nm.className='nm';
     nm.innerHTML=s?`${esc(s.name)}${i===ST.you?' <span class="x">(siz)</span>':''}${!s.online?' <span class="x">· oflayn</span>':''}`:`<span class="x">Böş joy</span>`;
     el.appendChild(nm);
-    const tag=document.createElement('span');tag.className='tag t'+t;tag.textContent=(t+1)+'-juft';el.appendChild(tag);
+    const tag=document.createElement('span');tag.className='tag t'+t;tag.textContent=teamName(t,R.size);el.appendChild(tag);
     if(!s){
       const b=document.createElement('button');b.className='btn sm';b.textContent='+ Taklif';b.onclick=e=>{e.stopPropagation();invite();};el.appendChild(b);
       el.querySelector('.av').onclick=e=>{e.stopPropagation();invite();};el.querySelector('.av').style.cursor='pointer';
@@ -347,7 +354,9 @@ function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','
 function relPos(rel,size){
   const P4=[[50,100],[9,46],[50,7],[91,46]];
   const P6=[[50,100],[9,66],[9,24],[50,7],[91,24],[91,66]];
-  return (size===4?P4:P6)[rel];
+  const P2=[[50,100],[50,7]];
+  const P8=[[50,100],[9,74],[9,46],[22,13],[50,7],[78,13],[91,46],[91,74]];
+  return ({2:P2,4:P4,6:P6,8:P8})[size][rel];
 }
 function sortHand(h,trump){
   const order=['♠','♥','♣','♦'].filter(s=>s!==trump).concat(trump?[trump]:[]);
@@ -363,7 +372,7 @@ function renderGame(){
   // teams
   const tb=$('teamsBar');tb.innerHTML='';
   G.teams.forEach((t,i)=>{const c=document.createElement('span');c.className='chip';c.style.borderColor=`var(--t${i})`;
-    c.innerHTML=`<span style="color:var(--t${i})">●</span> ${i+1}-juft <b>${t.pen}</b>/12${t.out?' · çiqdi':''}${teamOf(you,size)===i?' · siz':''}`;tb.appendChild(c);});
+    c.innerHTML=`<span style="color:var(--t${i})">●</span> ${teamName(i,size)} <b>${t.pen}</b>/12${t.out?' · çiqdi':''}${teamOf(you,size)===i?' · siz':''}`;tb.appendChild(c);});
   // deck + trump
   const dc=$('deckCards');dc.innerHTML='';
   if(G.deck>0){
@@ -385,7 +394,7 @@ function renderGame(){
     el.style.left=x+'%';el.style.top=y+'%';el.style.setProperty('--tc',`var(--t${gs.team})`);
     const av=avatar(s);if(!s.online){const o=document.createElement('i');o.className='off';av.appendChild(o);}
     el.appendChild(av);
-    const nm=document.createElement('div');nm.className='nm';nm.textContent=s.name+(gs.team===G.seats[you].team?' 🤝':'');el.appendChild(nm);
+    const nm=document.createElement('div');nm.className='nm';nm.textContent=s.name+(size>2&&gs.team===G.seats[you].team?' 🤝':'');el.appendChild(nm);
     const mini=document.createElement('div');mini.className='mini';for(let k=0;k<gs.cards;k++)mini.appendChild(cardEl(null));el.appendChild(mini);
     area.appendChild(el);
   }
@@ -440,9 +449,9 @@ function showResult(){
   const G=ST.game,R=ST.room,res=G.result,you=ST.you,host=ME&&R.host===ME.key;
   const myTeam=G.seats[you].team;
   let title,icon;
-  if(G.phase==='gameOver'){ const w=G.winnerTeam; title=w===myTeam?'Tabriklaymiz, juftingiz g‘olib!':(w==null?'Öyin tugadi':`${w+1}-juft g‘olib böldi`); icon=w===myTeam?'🏆':'🃏'; }
+  if(G.phase==='gameOver'){ const w=G.winnerTeam; title=w===myTeam?(R.size===2?'Tabriklaymiz, siz g‘olib!':'Tabriklaymiz, juftingiz g‘olib!'):(w==null?'Öyin tugadi':`${teamName(w,R.size)} g‘olib böldi`); icon=w===myTeam?'🏆':'🃏'; }
   else { const mine=res.teams[myTeam]; title=mine.win?'Raundni yutdingiz!':(mine.pen?`Juftingizga +${mine.pen} jarima`:'Jarimasiz qoldingiz'); icon=mine.win?'🎉':(mine.pen?'😕':'👌'); }
-  const rows=res.teams.filter(t=>!t.out||t.outNow).map(t=>`<tr><td><span style="color:var(--t${t.team})">●</span> ${t.team+1}-juft${t.team===myTeam?' (siz)':''}${t.win?' 🏅':''}</td><td class="r">${t.points}</td><td class="r">${t.pen?'+'+t.pen:'0'}</td><td class="r"><b>${t.total}</b>${t.outNow?' ❌':''}</td></tr>`).join('');
+  const rows=res.teams.filter(t=>!t.out||t.outNow).map(t=>`<tr><td><span style="color:var(--t${t.team})">●</span> ${teamName(t.team,R.size)}${t.team===myTeam?' (siz)':''}${t.win?' 🏅':''}</td><td class="r">${t.points}</td><td class="r">${t.pen?'+'+t.pen:'0'}</td><td class="r"><b>${t.total}</b>${t.outNow?' ❌':''}</td></tr>`).join('');
   const left=Math.max(0,Math.ceil(((R.deadline||0)-Date.now())/1000));
   $('resultBox').innerHTML=`<h2>${title}</h2><div class="big">${icon}</div>
     <p>${res.trump?`${res.secondTrump?`1-zot: <b>${res.firstTrump}</b> → 2-zot: `:'Zot: '}<b style="color:${isRed(res.trump)?'#c4161c':'#111'}">${res.trump}</b>`:''}</p>

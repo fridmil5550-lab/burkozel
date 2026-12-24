@@ -1,6 +1,6 @@
 'use strict';
 // Burkozel — o'zbekcha variant (Farxodjon qoidalari)
-// - Juftliklar: 4 o'yinchi (2 juft) yoki 6 o'yinchi (3 juft). Sheriklar qarama-qarshi o'tiradi.
+// - 2 o'yinchi (yakkama-yakka) yoki 4/6/8 o'yinchi (2/3/4 juft). Sheriklar qarama-qarshi o'tiradi.
 // - 36 karta, har kimga 4 tadan. Keyingi karta ochiladi — 1-zot. Uning tagida bitta yopiq karta qoladi, qolganlari ustida turadi.
 // - Oxirgi (yopiq) kartani olgan o'yinchi uni ochadi: uning masti 2-zot bo'ladi va 1-zot o'z kuchini yo'qotadi.
 // - Kuch: 6 7 8 9 J Q K 10 A. Ballar: A 11, 10 10, K 4, Q 3, J 2 (jami 120).
@@ -39,9 +39,10 @@ function subsets(arr, k) {
 
 class Game {
   constructor(size, names) {
-    if (size !== 4 && size !== 6) throw new Error('size');
+    if (![2, 4, 6, 8].includes(size)) throw new Error('size');
     this.size = size;
-    this.nTeams = size / 2;
+    // 2 kishi — yakkama-yakka (2 tomon); 4/6/8 — juftliklar, sheriklar qarama-qarshi
+    this.nTeams = size === 2 ? 2 : size / 2;
     this.seats = names.map((n, i) => ({ name: n, team: i % this.nTeams }));
     this.teams = Array.from({ length: this.nTeams }, () => ({ pen: 0, out: false, pile: [] }));
     this.round = 0;

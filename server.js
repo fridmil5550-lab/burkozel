@@ -126,7 +126,7 @@ io.on('connection', sock => {
 
   sock.on('create', (d, ack) => {
     if (!need(ack)) return;
-    const size = +(d && d.size) === 6 ? 6 : 4;
+    const size = [2, 4, 6, 8].includes(+(d && d.size)) ? +d.size : 4;
     const code = code4();
     const u = sock.data.user;
     const room = { code, size, host: u.key, seats: Array(size).fill(null), game: null, created: Date.now(), touched: Date.now() };

@@ -1,7 +1,7 @@
 'use strict';
 // Burkozel — o'zbekcha variant (Farxodjon qoidalari)
 // - Juftliklar: 4 o'yinchi (2 juft) yoki 6 o'yinchi (3 juft). Sheriklar qarama-qarshi o'tiradi.
-// - 36 karta, har kimga 4 tadan. Qolgan to'pning eng tagidagi karta yopiq: oxirida kimning navbati bo'lsa o'sha oladi, uning masti zot bo'ladi.
+// - 36 karta, har kimga 4 tadan. Keyingi karta ochiladi — u zot; to'pning tagiga ochiq qo'yiladi, oxirida kimning navbati kelsa o'sha oladi.
 // - Kuch: 6 7 8 9 J Q K 10 A. Ballar: A 11, 10 10, K 4, Q 3, J 2 (jami 120).
 // - Yurish: bir xil mastdagi 1, 2 yoki 3 karta; 4 ta bir xil mast — bura. Burani ham kuchi yetsa urish mumkin.
 // - Qolganlar navbat bilan aynan shuncha karta qo'yadi. Eng kuchli urgan oladi, urolmagan yopib beradi.
@@ -70,8 +70,10 @@ class Game {
     this.teams.forEach(t => { t.pile = []; });
     const act = this.activeSeats();
     for (let k = 0; k < 4; k++) act.forEach(s => this.hands[s].push(this.deck.shift()));
-    this.trump = null;
-    this.trumpCard = this.deck[this.deck.length - 1] || null; // yopiq, oxirida chiqadi
+    // zot: tarqatilgandan keyingi karta ochiladi va to'pning tagiga qo'yiladi
+    this.trumpCard = this.deck.length ? this.deck.shift() : null;
+    if (this.trumpCard) this.deck.push(this.trumpCard);
+    this.trump = this.trumpCard ? this.trumpCard.s : null;
     // birinchi yuruvchi raund sayin aylanadi
     const startIdx = (this.round - 1) % act.length;
     this.leader = act[startIdx];
@@ -165,7 +167,7 @@ class Game {
           const c = this.deck.shift();
           this.hands[x].push(c);
           moved = true;
-          if (!this.deck.length) { this.trump = c.s; this.emit('trump', { seat: x, suit: c.s, card: c }); }
+          if (!this.deck.length) this.emit('trump', { seat: x, suit: c.s, card: c });
         }
       }
     }
@@ -268,6 +270,7 @@ class Game {
       hand: seat >= 0 && this.hands ? this.hands[seat] : [],
       deck: this.deck ? this.deck.length : 0,
       trump: this.trump,
+      trumpCard: this.deck && this.deck.length ? this.trumpCard : null,
       turn: this.turn,
       leader: this.leader,
       maxLead: this.phase === 'play' ? this.maxLead() : 0,

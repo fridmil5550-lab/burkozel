@@ -163,25 +163,18 @@ io.on('connection', sock => {
     room.seats[to] = room.seats[from]; room.seats[from] = null;
     broadcast(room);
   });
-  sock.on('addBot', (d) => {
-    const room = myRoom(); if (!room || room.game || room.host !== sock.data.user.key) return;
-    let i = d && d.seat != null ? +d.seat : room.seats.findIndex(s => !s);
-    if (i < 0 || room.seats[i]) i = room.seats.findIndex(s => !s);
-    if (i < 0) return;
-    const used = room.seats.filter(Boolean).map(s => s.name);
-    const name = BOT_NAMES.find(n => !used.includes(n)) || 'Bot';
-    room.seats[i] = { key: 'bot:' + i + ':' + Date.now(), name, bot: true };
-    broadcast(room);
-  });
   sock.on('removeSeat', (d) => {
     const room = myRoom(); if (!room || room.game || room.host !== sock.data.user.key) return;
     const i = +d.seat; const s = room.seats[i];
-    if (s && s.key !== room.host) { room.seats[i] = null; broadcast(room); }
+    if (s && s.key !== room.host) {
+      if (s.sid) { const k = io.sockets.sockets.get(s.sid); if (k) { k.leave(room.code); k.data.room = null; k.emit('kicked'); } }
+      room.seats[i] = null; broadcast(room);
+    }
   });
   sock.on('start', (d, ack) => {
     const room = myRoom(); if (!room || room.game) return;
     if (room.host !== sock.data.user.key) return ack && ack({ error: 'Faqat xona egasi boşlaydi' });
-    if (room.seats.some(s => !s)) return ack && ack({ error: 'Hamma joy tölişi kerak (bot qöşsa ham böladi)' });
+    if (room.seats.some(s => !s)) return ack && ack({ error: 'Hamma joylar tölişi kerak' });
     startGame(room); ack && ack({ ok: true });
   });
   sock.on('play', (d, ack) => {

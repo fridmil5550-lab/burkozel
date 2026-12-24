@@ -73,7 +73,11 @@ input::placeholder{color:rgba(255,255,255,.5)}
 @keyframes pulse{0%,100%{box-shadow:0 0 0 3px var(--tc),0 0 0 6px rgba(255,215,106,.0)}50%{box-shadow:0 0 0 3px var(--tc),0 0 0 9px rgba(255,215,106,.45)}}
 #center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(64vw,330px);display:flex;flex-direction:column;align-items:center;gap:6px;z-index:1}
 #deckBox{position:absolute;left:10px;top:8px;display:flex;align-items:center;gap:8px;font-size:12px;z-index:2}
-#deckBox .card{--cw:34px}
+#deckBox .card{--cw:36px}
+#deckBox .deckWrap{position:relative;width:84px;height:54px}
+#deckBox .trumpCard{position:absolute;left:26px;top:4px;transform:rotate(90deg)}
+#deckBox .stackCard{position:absolute;left:0;top:0}
+#deckBox .deckCount{font-size:11px;opacity:.85;text-align:left;margin-top:2px}
 #trumpBox{display:flex;flex-direction:column;align-items:center;line-height:1.1}
 #trumpBox b{font-size:22px}
 #plays{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 10px}
@@ -214,7 +218,7 @@ input::placeholder{color:rgba(255,255,255,.5)}
   <h2>bura.uz — öyin qoidalari</h2>
   <ul>
     <li>Juft bölib öynaladi: 4 kişi (2 juft) yoki 6 kişi (3 juft). Şerigingiz qarşingizda öltiradi.</li>
-    <li>36 ta karta, har kimga 4 tadan. Qolgan kartalarning eng tagidagisi yopiq turadi — oxirida kimning navbati kelsa öşa oladi va uning masti <b>zot</b> böladi. Ungaça zot yöq.</li>
+    <li>36 ta karta, har kimga 4 tadan. Keyingi karta oçiladi — uning masti <b>zot</b>. U kartalar tagiga oçiq qöyiladi, qolganlari ustida turadi. Oxirida kimning navbati kelsa, zot kartani öşa oladi.</li>
     <li>Kuçi: 6, 7, 8, 9, J, Q, K, 10, A. Ballar: A — 11, 10 — 10, K — 4, Q — 3, J — 2 (jami 120).</li>
     <li>Bir xil mastdagi 1, 2 yoki 3 ta karta bilan yuriladi. 4 ta bir xil mast — <b>bura</b>: hamma 4 tadan karta beradi. Kuçi yetsa burani ham uriş mumkin.</li>
     <li>Qolganlar navbat bilan aynan şunça karta qöyadi. Eng kuçli urgan stoldagi hamma kartani oladi va keyin u yuradi. Urolmagan karta yopib beradi.</li>
@@ -293,7 +297,8 @@ socket.on('connect',()=>{
 });
 
 /* ---------- lobby ---------- */
-$('inviteBtn').onclick=()=>{
+$('inviteBtn').onclick=()=>invite();
+function invite(){
   if(!ST)return; const code=ST.room.code;
   const link=CFG.bot?(CFG.app?`https://t.me/${CFG.bot}/${CFG.app}?startapp=${code}`:`https://t.me/${CFG.bot}?start=${code}`):`${location.origin}/?r=${code}`;
   const text=`🃏 bura.uz — karta öynaymiz! Xona: ${code}`;
@@ -301,7 +306,7 @@ $('inviteBtn').onclick=()=>{
   if(tg&&tg.openTelegramLink&&inTg) tg.openTelegramLink(share);
   else if(navigator.share) navigator.share({title:'bura.uz',text,url:link}).catch(()=>{});
   else {navigator.clipboard&&navigator.clipboard.writeText(link);toast('Havola nusxalandi');}
-};
+}
 $('leaveBtn').onclick=()=>{socket.emit('leave');store.set('bk_room','');ST=null;show('home');};
 $('startBtn').onclick=()=>socket.emit('start',{},r=>{if(r&&r.error)$('lbErr').textContent=r.error;});
 function teamOf(i,size){return i%(size/2);}
@@ -323,15 +328,16 @@ function renderLobby(){
     el.appendChild(nm);
     const tag=document.createElement('span');tag.className='tag t'+t;tag.textContent=(t+1)+'-juft';el.appendChild(tag);
     if(!s){
-      if(host){const b=document.createElement('button');b.className='btn ghost sm';b.textContent='+ Bot';b.onclick=e=>{e.stopPropagation();socket.emit('addBot',{seat:i});};el.appendChild(b);}
+      const b=document.createElement('button');b.className='btn sm';b.textContent='+ Taklif';b.onclick=e=>{e.stopPropagation();invite();};el.appendChild(b);
+      el.querySelector('.av').onclick=e=>{e.stopPropagation();invite();};el.querySelector('.av').style.cursor='pointer';
       el.onclick=()=>socket.emit('seat',{seat:i});el.style.cursor='pointer';
-    }else if(host&&s.bot){const b=document.createElement('button');b.className='btn ghost sm';b.textContent='✕';b.onclick=()=>socket.emit('removeSeat',{seat:i});el.appendChild(b);}
+    }else if(host&&i!==ST.you){const b=document.createElement('button');b.className='btn ghost sm';b.textContent='✕';b.title='Xonadan çiqariş';b.onclick=()=>socket.emit('removeSeat',{seat:i});el.appendChild(b);}
     box.appendChild(el);
   });
   const full=R.seats.every(Boolean);
   $('startBtn').style.display=host?'':'none';
   $('startBtn').disabled=!full;
-  $('lbErr').textContent=host?(full?'':'Böş joylarga döstlaringizni taklif qiling yoki bot qöşing'):'Xona egasi öyinni boşlaşini kuting…';
+  $('lbErr').textContent=host?(full?'':'«+ Taklif» tugmasini bosing va kontaktlaringizdan döstlaringizni tanlang'):'Xona egasi öyinni boşlaşini kuting…';
 }
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 
@@ -358,7 +364,13 @@ function renderGame(){
     c.innerHTML=`<span style="color:var(--t${i})">●</span> ${i+1}-juft <b>${t.pen}</b>/12${t.out?' · çiqdi':''}${teamOf(you,size)===i?' · siz':''}`;tb.appendChild(c);});
   // deck + trump
   const dc=$('deckCards');dc.innerHTML='';
-  if(G.deck>0){const b=cardEl(null);dc.appendChild(b);const n=document.createElement('div');n.style.textAlign='center';n.textContent=G.deck;dc.appendChild(n);}
+  if(G.deck>0){
+    const wrap=document.createElement('div');wrap.className='deckWrap';
+    if(G.trumpCard){const t=cardEl(G.trumpCard);t.classList.add('trumpCard');wrap.appendChild(t);}
+    if(G.deck>1){const b=cardEl(null);b.classList.add('stackCard');wrap.appendChild(b);}
+    dc.appendChild(wrap);
+    const n=document.createElement('div');n.className='deckCount';n.textContent=G.deck+' ta';dc.appendChild(n);
+  }
   const ts=$('trumpS');ts.textContent=G.trump||'?';ts.style.color=G.trump?(isRed(G.trump)?'#ff8a8a':'#fff'):'#ffd76a';
   // players
   document.querySelectorAll('.pl').forEach(e=>e.remove());
@@ -468,7 +480,7 @@ setInterval(()=>{
 const SN=s=>ST&&ST.room.seats[s]?(s===ST.you?'Siz':ST.room.seats[s].name):'';
 function handleEvents(evs){
   evs.forEach(e=>{
-    if(e.type==='trump') toast(`🔔 Oxirgi karta ${esc(SN(e.seat))}ga çiqdi. <b style="font-size:20px">Zot: ${e.suit}</b>`,3200);
+    if(e.type==='trump') toast(`🔔 Zot karta ${esc(SN(e.seat))}ga çiqdi <b style="font-size:18px">${e.card.r}${e.suit}</b>`,2600);
     else if(e.type==='lead'&&e.bura) toast(`<b>BURA!</b> ${esc(SN(e.seat))} — hamma 4 tadan beradi`,2200);
     else if(e.type==='timeout') toast(`⏱ ${esc(SN(e.seat))} — vaqt tugadi, avtomatik yurildi`,2200);
     else if(e.type==='round') {SEL=[];}
@@ -481,6 +493,7 @@ socket.on('state',s=>{
   if(!s.game){show('lobby');renderLobby();}
   else{show('game');if(!wasGame)prevPlays=0;renderGame();}
 });
+socket.on('kicked',()=>{store.set('bk_room','');ST=null;show('home');$('homeErr').textContent='Xona egasi sizni xonadan çiqardi';});
 socket.on('nudge',d=>{ if(!ST)return; if(d.to===ST.you){toast(`⏰ ${esc(SN(d.from))}: Tezroq yuring!`,2200);haptic('turn');} });
 
 /* ---------- voice ---------- */

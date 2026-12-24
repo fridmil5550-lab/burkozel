@@ -227,7 +227,7 @@ let CFG={bot:'',app:'',turnSec:40};
 fetch('/config').then(r=>r.json()).then(c=>CFG=c).catch(()=>{});
 
 let ME=null, ST=null, SEL=[], prevPlays=0, lastTurn=-2;
-const socket=io({transports:['websocket','polling']});
+const socket=io({tryAllTransports:true});
 
 function haptic(t){try{tg&&tg.HapticFeedback&&(t==='turn'?tg.HapticFeedback.notificationOccurred('warning'):tg.HapticFeedback.impactOccurred('light'));}catch(e){}}
 function toast(h,ms){const t=$('toast');t.innerHTML=h;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),ms||1800);}

@@ -180,7 +180,7 @@ io.on('connection', sock => {
   sock.on('play', (d, ack) => {
     const room = myRoom(); if (!room || !room.game) return;
     const i = seatOf(room, sock.data.user.key);
-    const err = room.game.play(i, (d && d.ids || []).map(Number));
+    const err = room.game.play(i, (d && d.ids || []).map(Number), !!(d && d.cover));
     if (err) return ack && ack({ error: err });
     room.touched = Date.now();
     ack && ack({ ok: true });

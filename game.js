@@ -7,6 +7,8 @@
 // - Yurish: bir xil mastdagi 1, 2 yoki 3 karta; 4 ta bir xil mast — bura. Burani ham kuchi yetsa urish mumkin.
 // - Qolganlar navbat bilan aynan shuncha karta qo'yadi. Eng kuchli urgan oladi, urolmagan yopib beradi.
 // - Raund oxiri: eng ko'p yiqqan juft yutadi (0). Qolganlar: karta olmagan 6, 20 dan kam 4, 20–40 — 2, 40 dan ko'p — 0.
+//   2 kishida: karta olmagan 6, 30 dan kam 4, 60 dan kam 2.
+// - Urishga kuchi yetsa ham o'yinchi xohlasa yopib berishi mumkin.
 // - 12 jarimaga yetgan juftlik o'yindan chiqadi. Bitta juft qolganda o'yin tugaydi.
 
 const SUITS = ['♠', '♣', '♥', '♦'];
@@ -112,7 +114,7 @@ class Game {
     return null;
   }
   // seat o'ynayotgan kartalar (id lar)
-  play(seat, ids) {
+  play(seat, ids, cover) {
     if (this.phase !== 'play') return 'Öyin hozir davom etmayapti';
     if (seat !== this.turn) return 'Hozir sizning navbatingiz emas';
     const hand = this.hands[seat];
@@ -129,7 +131,7 @@ class Game {
       this.emit('lead', { seat, n: cs.length, bura: this.isBura(cs) });
     } else {
       if (cs.length !== t.n) return `Aynan ${t.n} ta karta qöying`;
-      const beat = this.canBeat(t.best.cards, cs);
+      const beat = !cover && this.canBeat(t.best.cards, cs);
       t.plays.push({ seat, cards: cs, beat });
       t.order.push(seat);
       if (beat) t.best = { seat, cards: cs };
@@ -194,6 +196,10 @@ class Game {
     live.forEach(r => {
       if (r.points === max) { r.win = tops.length === 1; return; }
       if (r.cards === 0) r.pen = 6;
+      else if (this.size === 2) {
+        // yakkama-yakka: 30 dan kam — 4, 60 dan kam — 2
+        r.pen = r.points < 30 ? 4 : (r.points < 60 ? 2 : 0);
+      }
       else if (r.points < 20) r.pen = 4;
       else if (r.points > 40) r.pen = 0;
       else r.pen = 2;

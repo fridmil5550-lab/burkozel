@@ -213,6 +213,7 @@ input::placeholder{color:rgba(255,255,255,.5)}
     <div id="myHand"></div>
     <div id="controls">
       <button class="btn ghost" id="mic" title="Bosib turing — ovozli xabar">🎤</button>
+      <button class="btn ghost" id="coverBtn" style="display:none">🂠 Yopiş</button>
       <button class="btn" id="actBtn" disabled>Yuriş</button>
       <button class="btn ghost sm" id="nudgeBtn">⏰ Tezroq!</button>
     </div>
@@ -230,7 +231,7 @@ input::placeholder{color:rgba(255,255,255,.5)}
     <li>Bir xil mastdagi 1, 2 yoki 3 ta karta bilan yuriladi. 4 ta bir xil mast — <b>bura</b>: hamma 4 tadan karta beradi. Kuçi yetsa burani ham uriş mumkin.</li>
     <li>Qolganlar navbat bilan aynan şunça karta qöyadi. Eng kuçli urgan stoldagi hamma kartani oladi va keyin u yuradi. Urolmagan karta yopib beradi.</li>
     <li>Zot 10 ni faqat zot tuz uradi.</li>
-    <li>Raund oxirida eng köp ball yiqqan juft yutadi — unga hech nima ketmaydi. Qolganlarga: 40 dan köp ball — 0, 20–40 — 2, 20 dan kam — 4, umuman karta ololmagan — 6.</li>
+    <li>Raund oxirida eng köp ball yiqqan juft yutadi — unga hech nima ketmaydi. Qolganlarga: 40 dan köp ball — 0, 20–40 — 2, 20 dan kam — 4, umuman karta ololmagan — 6.</li><li>2 kişi öynaganda: 60 dan kam — 2, 30 dan kam — 4, karta ololmagan — 6 ketadi.</li><li>Urişga kuçingiz yetsa ham, xohlasangiz «Yopiş» tugmasi bilan kartani yopib berişingiz mumkin.</li>
     <li>12 jarimaga yetgan juftlik öyindan çiqadi. Oxirgi qolgan juft g‘olib.</li>
     <li>Navbatingiz uçun vaqt bor. Vaqt tugasa, karta avtomatik yuriladi. 🎤 tugmasini bosib turib ovozli xabar yuboriş mumkin.</li>
   </ul>
@@ -372,7 +373,7 @@ function renderGame(){
   // teams
   const tb=$('teamsBar');tb.innerHTML='';
   G.teams.forEach((t,i)=>{const c=document.createElement('span');c.className='chip';c.style.borderColor=`var(--t${i})`;
-    c.innerHTML=`<span style="color:var(--t${i})">●</span> ${teamName(i,size)} <b>${t.pen}</b>/12${t.out?' · çiqdi':''}${teamOf(you,size)===i?' · siz':''}`;tb.appendChild(c);});
+    c.innerHTML=`<span style="color:var(--t${i})">●</span> ${size===2?esc((R.seats[i]||{}).name||teamName(i,size)):teamName(i,size)} <b>${t.pen}</b>/12${t.out?' · çiqdi':''}${teamOf(you,size)===i?' · siz':''}`;tb.appendChild(c);});
   // deck + trump
   const dc=$('deckCards');dc.innerHTML='';
   if(G.deck>0){
@@ -421,7 +422,7 @@ function renderGame(){
   // action
   const my=G.turn===you&&G.phase==='play';
   const btn=$('actBtn'), sel=hand.filter(c=>SEL.includes(c.id));
-  let hint='';
+  let hint='', showCover=false; btn.dataset.cover='';
   if(G.phase==='play'){
     if(my){
       if(!T.plays.length){
@@ -429,8 +430,8 @@ function renderGame(){
         hint=sel.length===4&&sameSuit(sel)?'<b>Bura!</b> Hamma 4 tadan karta beradi':`Sizning yurişingiz: bir xil mastdagi 1–${Math.min(3,G.maxLead)} ta karta${G.maxLead>=4?' (4 ta bir xil mast — bura)':''}`;
       }else{
         const best=T.plays.find(p=>p.seat===T.best);
-        if(sel.length===T.n){const ok=best&&best.cards&&canBeat(best.cards,sel,G.trump);btn.textContent=ok?'Uriş':'Yopib beriş';btn.disabled=false;}
-        else{btn.textContent=`${sel.length}/${T.n}`;btn.disabled=true;}
+        if(sel.length===T.n){const ok=best&&best.cards&&canBeat(best.cards,sel,G.trump);btn.textContent=ok?'Uriş':'Yopib beriş';btn.disabled=false;btn.dataset.cover=ok?'':'1';showCover=ok;}
+        else{btn.textContent=`${sel.length}/${T.n}`;btn.disabled=true;btn.dataset.cover='';}
         hint=`Javob bering: ${T.n} ta karta tanlang`+(G.seats[T.best].team===G.seats[you].team?' · <span style="color:#9ff5b0">şerigingiz olayapti</span>':'');
       }
     }else{
@@ -439,6 +440,7 @@ function renderGame(){
     }
   }else if(G.phase==='trickDone'){btn.textContent='…';btn.disabled=true;const w=R.seats[T.best];hint=`${T.best===you?'Siz':esc(w.name)} oldi`;}
   $('hint').innerHTML=hint;
+  $('coverBtn').style.display=showCover?'':'none';
   $('nudgeBtn').style.display=(G.phase==='play'&&!my&&R.seats[G.turn]&&!R.seats[G.turn].bot)?'':'none';
   if(my&&lastTurn!==you){haptic('turn');}
   lastTurn=G.phase==='play'?G.turn:-2;
@@ -451,11 +453,14 @@ function showResult(){
   let title,icon;
   if(G.phase==='gameOver'){ const w=G.winnerTeam; title=w===myTeam?(R.size===2?'Tabriklaymiz, siz g‘olib!':'Tabriklaymiz, juftingiz g‘olib!'):(w==null?'Öyin tugadi':`${teamName(w,R.size)} g‘olib böldi`); icon=w===myTeam?'🏆':'🃏'; }
   else { const mine=res.teams[myTeam]; title=mine.win?'Raundni yutdingiz!':(mine.pen?`Juftingizga +${mine.pen} jarima`:'Jarimasiz qoldingiz'); icon=mine.win?'🎉':(mine.pen?'😕':'👌'); }
-  const rows=res.teams.filter(t=>!t.out||t.outNow).map(t=>`<tr><td><span style="color:var(--t${t.team})">●</span> ${teamName(t.team,R.size)}${t.team===myTeam?' (siz)':''}${t.win?' 🏅':''}</td><td class="r">${t.points}</td><td class="r">${t.pen?'+'+t.pen:'0'}</td><td class="r"><b>${t.total}</b>${t.outNow?' ❌':''}</td></tr>`).join('');
+  const names=t=>R.seats.map((x,i)=>({x,i})).filter(o=>G.seats[o.i].team===t).map(o=>o.i===you?'Siz':esc(o.x.name)).join(' va ');
+  const lines=res.teams.filter(t=>!t.out||t.outNow).map(t=>`<li><b>${names(t.team)}</b> — ${t.pen?`<b style="color:#c4161c">${t.pen} ketdi</b>`:'hech nima ketmadi'}${t.outNow?' (öyindan çiqdi)':''}</li>`).join('');
+  const rows=res.teams.filter(t=>!t.out||t.outNow).map(t=>`<tr><td><span style="color:var(--t${t.team})">●</span> ${R.size===2?names(t.team):teamName(t.team,R.size)+(t.team===myTeam?' (siz)':'')}${t.win?' 🏅':''}</td><td class="r">${t.points}</td><td class="r">${t.pen?'+'+t.pen:'0'}</td><td class="r"><b>${t.total}</b>${t.outNow?' ❌':''}</td></tr>`).join('');
   const left=Math.max(0,Math.ceil(((R.deadline||0)-Date.now())/1000));
   $('resultBox').innerHTML=`<h2>${title}</h2><div class="big">${icon}</div>
     <p>${res.trump?`${res.secondTrump?`1-zot: <b>${res.firstTrump}</b> → 2-zot: `:'Zot: '}<b style="color:${isRed(res.trump)?'#c4161c':'#111'}">${res.trump}</b>`:''}</p>
-    <table><tr><th>Juft</th><th class="r">Ball</th><th class="r">Jarima</th><th class="r">Jami</th></tr>${rows}</table>
+    <ul style="margin:4px 0 6px;padding-left:18px">${lines}</ul>
+    <table><tr><th>${R.size===2?'Öyinçi':'Juft'}</th><th class="r">Ball</th><th class="r">Jarima</th><th class="r">Jami</th></tr>${rows}</table>
     ${resultAd()}${G.phase==='gameOver'?(host?'<button class="btn" id="nextBtn">Yangi öyin</button>':'<p>Xona egasi yangi öyin boşlaşi mumkin.</p>'):`<button class="btn" id="nextBtn">Keyingi raund${left?` (${left})`:''}</button>`}`;
   $('result').classList.add('on');
   if($('adResult')){const a=ADS.result;$('adResult').onclick=()=>{if(a&&a.link){if(tg&&inTg&&/^https:\/\/t\.me\//.test(a.link)&&tg.openTelegramLink)tg.openTelegramLink(a.link);else if(tg&&inTg&&tg.openLink)tg.openLink(a.link);else window.open(a.link,'_blank');}};}
@@ -473,10 +478,9 @@ function toggle(c){
   }
   haptic();renderGame();
 }
-$('actBtn').onclick=()=>{
-  if(!SEL.length)return;
-  socket.emit('play',{ids:SEL},r=>{if(r&&r.error)toast(r.error);else SEL=[];});
-};
+function sendPlay(cover){ if(!SEL.length)return; socket.emit('play',{ids:SEL,cover:!!cover},r=>{if(r&&r.error)toast(r.error);else SEL=[];}); }
+$('actBtn').onclick=()=>sendPlay($('actBtn').dataset.cover==='1');
+$('coverBtn').onclick=()=>sendPlay(true);
 $('nudgeBtn').onclick=()=>{socket.emit('nudge');$('nudgeBtn').disabled=true;setTimeout(()=>$('nudgeBtn').disabled=false,8000);};
 
 /* timer */

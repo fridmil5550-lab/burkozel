@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Burkozel</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="/socket.io/socket.io.min.js"></script>
+<style>
+:root{
+  --cw:min(17vw,84px); --ch:calc(var(--cw)*1.42);
+  --t0:#f2c14e; --t1:#4ecdf2; --t2:#f27ab0;
+  --felt1:#1f7a4a; --felt2:#0b4227; --wood:#5a3519;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overscroll-behavior:none}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#f3efe2;background:#2b170a;overflow:hidden;user-select:none;-webkit-user-select:none}
+.felt{position:fixed;inset:0;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(255,255,255,.10), transparent 60%),
+    repeating-linear-gradient(45deg, rgba(0,0,0,.035) 0 2px, transparent 2px 4px),
+    repeating-linear-gradient(-45deg, rgba(255,255,255,.025) 0 2px, transparent 2px 4px),
+    radial-gradient(ellipse at center, var(--felt1), var(--felt2));
+  box-shadow: inset 0 0 70px rgba(0,0,0,.6);
+}
+.screen{position:fixed;inset:0;display:none;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.screen.on{display:flex}
+h1{font-family:Georgia,serif;font-size:38px;letter-spacing:1px;text-shadow:0 2px 6px rgba(0,0,0,.5)}
+.sub{opacity:.8;font-size:14px}
+.btn{font:inherit;font-weight:700;border:0;cursor:pointer;border-radius:14px;padding:13px 18px;font-size:15px;
+  background:linear-gradient(#ffd76a,#e0a92b);color:#3a2306;box-shadow:0 3px 0 #9c6c10,0 6px 14px rgba(0,0,0,.35)}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 #9c6c10}
+.btn[disabled]{filter:grayscale(.85) brightness(.7);cursor:default}
+.btn.ghost{background:rgba(0,0,0,.32);color:#f3efe2;box-shadow:none;border:1px solid rgba(255,255,255,.18)}
+.btn.sm{padding:7px 12px;font-size:13px;border-radius:10px}
+input{font:inherit;font-size:16px;padding:12px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.3);color:#fff;outline:none;width:100%}
+input::placeholder{color:rgba(255,255,255,.5)}
+.panel{background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:16px}
+/* home */
+#home{align-items:center;justify-content:center;gap:18px;padding:24px}
+#home .fan{position:relative;height:120px;width:220px;margin-bottom:6px}
+#home .fan .card{position:absolute;left:80px;top:0;transform-origin:50% 120%}
+#home .col{display:flex;flex-direction:column;gap:10px;width:min(100%,360px)}
+#home .row{display:flex;gap:10px}
+#home .row > *{flex:1}
+/* lobby */
+#lobby{padding:16px;width:100%;gap:14px;align-items:center;overflow:auto}
+.code{font:700 44px Georgia,serif;letter-spacing:8px;color:#ffd76a;text-shadow:0 2px 6px rgba(0,0,0,.5)}
+.seats{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;width:min(100%,420px)}
+.seat{min-width:0;display:flex;align-items:center;gap:10px;padding:10px;border-radius:14px;background:rgba(0,0,0,.25);border:2px solid transparent;min-height:58px}
+.seat.t0{border-color:var(--t0)}.seat.t1{border-color:var(--t1)}.seat.t2{border-color:var(--t2)}
+.seat .nm{flex:1;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seat .x{opacity:.7;font-size:12px}
+.av{width:36px;height:36px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;color:#2a1a0a;background:#e8dcc0;overflow:hidden;background-size:cover;background-position:center}
+.tag{font-size:11px;padding:2px 7px;border-radius:99px;color:#1b1206;font-weight:700}
+.tag.t0{background:var(--t0)}.tag.t1{background:var(--t1)}.tag.t2{background:var(--t2)}
+/* game */
+#game{padding:0}
+#topbar{display:flex;gap:6px;align-items:center;justify-content:space-between;padding:8px 10px 0;font-size:12px;position:relative;z-index:3}
+#teamsBar{display:flex;gap:6px;flex-wrap:wrap}
+.chip{background:rgba(0,0,0,.32);border:1px solid rgba(255,255,255,.12);padding:4px 9px;border-radius:99px;white-space:nowrap}
+.chip b{font-size:13px}
+#tableArea{flex:1;position:relative}
+.pl{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:3px;z-index:2;width:90px}
+.pl .av{width:44px;height:44px;font-size:17px;box-shadow:0 0 0 3px var(--tc),0 4px 10px rgba(0,0,0,.4);position:relative}
+.pl .nm{font-size:11px;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:rgba(0,0,0,.35);padding:1px 6px;border-radius:6px}
+.pl .cnt{font-size:10px;opacity:.85}
+.pl.turn .av{animation:pulse 1s infinite}
+.pl.out{opacity:.35}
+.pl .ring{position:absolute;inset:-6px;border-radius:50%;}
+.pl .off{position:absolute;right:-2px;bottom:-2px;width:12px;height:12px;border-radius:50%;background:#888;border:2px solid #1b1206}
+.pl .bubble{position:absolute;top:-30px;background:#fff;color:#222;font-size:12px;padding:4px 8px;border-radius:10px;white-space:nowrap;box-shadow:0 3px 8px rgba(0,0,0,.3);cursor:pointer}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 3px var(--tc),0 0 0 6px rgba(255,215,106,.0)}50%{box-shadow:0 0 0 3px var(--tc),0 0 0 9px rgba(255,215,106,.45)}}
+#center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(64vw,330px);display:flex;flex-direction:column;align-items:center;gap:6px;z-index:1}
+#deckBox{position:absolute;left:10px;top:8px;display:flex;align-items:center;gap:8px;font-size:12px;z-index:2}
+#deckBox .card{--cw:34px}
+#trumpBox{display:flex;flex-direction:column;align-items:center;line-height:1.1}
+#trumpBox b{font-size:22px}
+#plays{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 10px}
+.play{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px;border-radius:10px;border:2px solid transparent}
+.play.best{border-color:#ffd76a;background:rgba(255,215,106,.12)}
+.play .who{font-size:10px;opacity:.9;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.play .cs{display:flex}
+.play .cs .card{--cw:min(10vw,46px);margin-left:calc(var(--cw)*-.35)}
+.play .cs .card:first-child{margin-left:0}
+#hint{font-size:13px;text-align:center;min-height:18px;text-shadow:0 1px 2px rgba(0,0,0,.6);padding:0 10px}
+#timerBar{height:4px;background:rgba(255,255,255,.12);margin:0 14px;border-radius:2px;overflow:hidden}
+#timerBar i{display:block;height:100%;background:#ffd76a;width:0}
+#bottom{padding:22px 6px 10px;display:flex;flex-direction:column;gap:6px;z-index:3;position:relative}
+#controls{display:flex;gap:8px;align-items:center;justify-content:center}
+#myHand{display:flex;justify-content:center;align-items:flex-end;min-height:calc(var(--cw)*1.42)}
+#myHand .card{margin:0 calc(var(--cw)*-.1)}
+#mic{width:46px;height:46px;border-radius:50%;padding:0;font-size:20px;display:flex;align-items:center;justify-content:center}
+#mic.rec{background:linear-gradient(#ff6b6b,#d63031);color:#fff;box-shadow:0 0 0 6px rgba(255,107,107,.3)}
+#toast{position:fixed;left:50%;top:22%;transform:translateX(-50%);background:rgba(0,0,0,.75);padding:9px 14px;border-radius:12px;font-size:14px;z-index:20;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center;max-width:90vw}
+#toast.on{opacity:1}
+/* card */
+.card{width:var(--cw);height:calc(var(--cw)*1.42);border-radius:calc(var(--cw)*.09);position:relative;flex:none;
+  background:linear-gradient(160deg,#fff 0%,#f7f3ea 55%,#ece5d6 100%);
+  box-shadow:0 1px 1px rgba(0,0,0,.25),0 4px 10px rgba(0,0,0,.35),inset 0 0 0 1px rgba(0,0,0,.12);
+  transition:transform .16s ease;font-family:Georgia,"Times New Roman",serif}
+.card.red{color:#c4161c}.card.black{color:#141414}
+.card .idx{position:absolute;left:6%;top:4%;display:flex;flex-direction:column;align-items:center;line-height:.95;font-weight:700;font-size:calc(var(--cw)*.21)}
+.card .idx span:last-child{font-size:calc(var(--cw)*.19)}
+.card .idx.b{left:auto;top:auto;right:6%;bottom:4%;transform:rotate(180deg)}
+.card .pip{position:absolute;font-size:calc(var(--cw)*.21);transform:translate(-50%,-50%);line-height:1}
+.card .pip.f{transform:translate(-50%,-50%) rotate(180deg)}
+.card .ace{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:calc(var(--cw)*.62);line-height:1}
+.card .court{position:absolute;left:19%;right:19%;top:14%;bottom:14%;border-radius:4px;overflow:hidden;border:1.5px solid currentColor;
+  background:linear-gradient(135deg,#f4d27a 0 18%,#2f4fa3 18% 34%,#c4161c 34% 50%,#f4d27a 50% 66%,#2f4fa3 66% 82%,#c4161c 82%)}
+.card .court::before{content:"";position:absolute;inset:7%;border-radius:3px;background:rgba(255,253,245,.84)}
+.card .court .L{position:absolute;left:50%;top:28%;transform:translate(-50%,-50%);font-weight:700;font-size:calc(var(--cw)*.3)}
+.card .court .L.f{top:72%;transform:translate(-50%,-50%) rotate(180deg)}
+.card .court .S{position:absolute;left:22%;top:44%;font-size:calc(var(--cw)*.16)}
+.card .court .S.f{left:auto;right:22%;top:auto;bottom:44%;transform:rotate(180deg)}
+.card.back{background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.18) 0 10%,transparent 11%),repeating-linear-gradient(45deg,#8e1b22 0 4px,#a8262e 4px 8px);
+  box-shadow:0 1px 1px rgba(0,0,0,.25),0 3px 8px rgba(0,0,0,.35),inset 0 0 0 calc(var(--cw)*.05) #fbf7ee,inset 0 0 0 calc(var(--cw)*.065) #8e1b22}
+.card.back::after{content:"B";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:700 calc(var(--cw)*.32) Georgia,serif;color:#fbf7ee;opacity:.85}
+.card.mine{cursor:pointer}
+.card.sel{transform:translateY(-18px)!important;box-shadow:0 0 0 3px #ffd76a,0 10px 18px rgba(0,0,0,.45)}
+.card.tr{box-shadow:0 1px 1px rgba(0,0,0,.25),0 4px 10px rgba(0,0,0,.35),0 0 0 2px rgba(255,215,106,.7)}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+.play.new .card{animation:pop .25s ease-out}
+.mini{display:flex}.mini .card{--cw:14px;margin-left:-8px;box-shadow:0 1px 2px rgba(0,0,0,.4)}
+/* overlay */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:30;padding:16px}
+.ov.on{display:flex}
+.box{background:linear-gradient(#fbf7ee,#efe6d2);color:#2a1a0a;border-radius:18px;padding:20px;max-width:440px;width:100%;box-shadow:0 20px 50px rgba(0,0,0,.5);max-height:88vh;overflow:auto}
+.box h2{font-family:Georgia,serif;margin-bottom:10px;font-size:22px}
+.box p,.box li{font-size:14px;line-height:1.5;margin-bottom:6px}
+.box ul{padding-left:18px;margin-bottom:10px}
+.box table{width:100%;border-collapse:collapse;margin:8px 0 12px;font-size:14px}
+.box th,.box td{padding:6px 4px;border-bottom:1px solid rgba(0,0,0,.1);text-align:left}
+.box td.r,.box th.r{text-align:right}
+.box .btn{width:100%;margin-top:8px}
+.big{font-size:42px;text-align:center}
+.err{color:#ffb4b4;font-size:13px;min-height:16px;text-align:center}
+</style>
+</head>
+<body>
+<div class="felt"></div>
+
+<!-- HOME -->
+<div class="screen on" id="home">
+  <div class="fan" id="fan"></div>
+  <h1>Burkozel</h1>
+  <div class="sub">Döstlar bilan juft bölib öynang</div>
+  <div class="col">
+    <input id="nameIn" placeholder="Ismingiz" maxlength="24" style="display:none">
+    <div class="row">
+      <button class="btn" data-create="4">Xona oçiş<br><small>4 kişi · 2 juft</small></button>
+      <button class="btn" data-create="6">Xona oçiş<br><small>6 kişi · 3 juft</small></button>
+    </div>
+    <div class="row" style="align-items:center">
+      <input id="codeIn" placeholder="Xona kodi" maxlength="6" style="text-transform:uppercase;flex:1.3">
+      <button class="btn ghost" id="joinBtn">Kiriş</button>
+    </div>
+    <div class="err" id="homeErr"></div>
+    <button class="btn ghost sm" data-rules>Qoidalar</button>
+  </div>
+</div>
+
+<!-- LOBBY -->
+<div class="screen" id="lobby">
+  <div class="sub" style="margin-top:8px">Xona kodi</div>
+  <div class="code" id="lbCode">····</div>
+  <button class="btn" id="inviteBtn">📨 Döstlarni taklif qiliş</button>
+  <div class="sub" id="lbInfo"></div>
+  <div class="seats" id="seats"></div>
+  <div class="err" id="lbErr"></div>
+  <div style="display:flex;gap:10px;width:min(100%,420px)">
+    <button class="btn ghost" id="leaveBtn" style="flex:1">Çiqiş</button>
+    <button class="btn" id="startBtn" style="flex:2">Boşlaş</button>
+  </div>
+  <button class="btn ghost sm" data-rules>Qoidalar</button>
+</div>
+
+<!-- GAME -->
+<div class="screen" id="game">
+  <div id="topbar"><div id="teamsBar"></div><button class="btn ghost sm" data-rules>?</button></div>
+  <div id="tableArea">
+    <div id="deckBox"><div id="deckCards"></div><div id="trumpBox"><span>Zot</span><b id="trumpS">?</b></div></div>
+    <div id="center"><div id="plays"></div></div>
+  </div>
+  <div id="hint"></div>
+  <div id="timerBar"><i id="timerFill"></i></div>
+  <div id="bottom">
+    <div id="myHand"></div>
+    <div id="controls">
+      <button class="btn ghost" id="mic" title="Bosib turing — ovozli xabar">🎤</button>
+      <button class="btn" id="actBtn" disabled>Yuriş</button>
+      <button class="btn ghost sm" id="nudgeBtn">⏰ Tezroq!</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<div class="ov" id="rules"><div class="box">
+  <h2>Burkozel qoidalari</h2>
+  <ul>
+    <li>Juft bölib öynaladi: 4 kişi (2 juft) yoki 6 kişi (3 juft). Şerigingiz qarşingizda öltiradi.</li>
+    <li>36 ta karta, har kimga 4 tadan. Qolgan kartalarning eng tagidagisi yopiq turadi — oxirida kimning navbati kelsa öşa oladi va uning masti <b>zot</b> böladi. Ungaça zot yöq.</li>
+    <li>Kuçi: 6, 7, 8, 9, J, Q, K, 10, A. Ballar: A — 11, 10 — 10, K — 4, Q — 3, J — 2 (jami 120).</li>
+    <li>Bir xil mastdagi 1, 2 yoki 3 ta karta bilan yuriladi. 4 ta bir xil mast — <b>bura</b>: hamma 4 tadan karta beradi. Kuçi yetsa burani ham uriş mumkin.</li>
+    <li>Qolganlar navbat bilan aynan şunça karta qöyadi. Eng kuçli urgan stoldagi hamma kartani oladi va keyin u yuradi. Urolmagan karta yopib beradi.</li>
+    <li>Zot 10 ni faqat zot tuz uradi.</li>
+    <li>Raund oxirida eng köp ball yiqqan juft yutadi — unga hech nima ketmaydi. Qolganlarga: 40 dan köp ball — 0, 20–40 — 2, 20 dan kam — 4, umuman karta ololmagan — 6.</li>
+    <li>12 jarimaga yetgan juftlik öyindan çiqadi. Oxirgi qolgan juft g‘olib.</li>
+    <li>Navbatingiz uçun vaqt bor. Vaqt tugasa, karta avtomatik yuriladi. 🎤 tugmasini bosib turib ovozli xabar yuboriş mumkin.</li>
+  </ul>
+  <button class="btn" data-close>Tuşunarli</button>
+</div></div>
+<div class="ov" id="result"><div class="box" id="resultBox"></div></div>
+
+<script>
+(function(){
+const tg=window.Telegram&&Telegram.WebApp;
+const inTg=!!(tg&&tg.initData);
+if(tg){try{tg.ready();tg.expand();tg.disableVerticalSwipes&&tg.disableVerticalSwipes();tg.setHeaderColor&&tg.setHeaderColor('#0b4227');tg.setBackgroundColor&&tg.setBackgroundColor('#0b4227');}catch(e){}}
+const $=id=>document.getElementById(id);
+const RANKS=['6','7','8','9','J','Q','K','10','A'];
+const isRed=s=>s==='♥'||s==='♦';
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let guestId=store.get('bk_gid'); if(!guestId){guestId=Math.random().toString(36).slice(2,12);store.set('bk_gid',guestId);}
+let CFG={bot:'',app:'',turnSec:40};
+fetch('/config').then(r=>r.json()).then(c=>CFG=c).catch(()=>{});
+
+let ME=null, ST=null, SEL=[], prevPlays=0, lastTurn=-2;
+const socket=io({transports:['websocket','polling']});
+
+function haptic(t){try{tg&&tg.HapticFeedback&&(t==='turn'?tg.HapticFeedback.notificationOccurred('warning'):tg.HapticFeedback.impactOccurred('light'));}catch(e){}}
+function toast(h,ms){const t=$('toast');t.innerHTML=h;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),ms||1800);}
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));}
+
+/* ---------- cards ---------- */
+const PIPS={6:[[30,20],[70,20],[30,50],[70,50],[30,80],[70,80]],7:[[30,20],[70,20],[50,35],[30,50],[70,50],[30,80],[70,80]],8:[[30,20],[70,20],[50,35],[30,50],[70,50],[50,65],[30,80],[70,80]],9:[[30,18],[70,18],[30,39],[70,39],[50,50],[30,61],[70,61],[30,82],[70,82]],10:[[30,18],[70,18],[50,29],[30,40],[70,40],[30,60],[70,60],[50,71],[30,82],[70,82]]};
+function cardEl(c){
+  const d=document.createElement('div');
+  if(!c){d.className='card back';return d;}
+  d.className='card '+(isRed(c.s)?'red':'black');
+  const idx=`<span>${c.r}</span><span>${c.s}</span>`;
+  let body;
+  if(c.r==='A') body=`<div class="ace">${c.s}</div>`;
+  else if('JQK'.includes(c.r)) body=`<div class="court"><span class="L">${c.r}</span><span class="S">${c.s}</span><span class="S f">${c.s}</span><span class="L f">${c.r}</span></div>`;
+  else body=PIPS[+c.r].map(([x,y])=>`<span class="pip${y>50?' f':''}" style="left:${x}%;top:${y}%">${c.s}</span>`).join('');
+  d.innerHTML=`<div class="idx">${idx}</div>${body}<div class="idx b">${idx}</div>`;
+  return d;
+}
+(function fan(){const f=$('fan');[{r:'A',s:'♠'},{r:'10',s:'♥'},{r:'K',s:'♣'},{r:'A',s:'♦'}].forEach((c,i)=>{const e=cardEl(c);e.style.setProperty('--cw','60px');e.style.transform=`rotate(${(i-1.5)*14}deg)`;f.appendChild(e);});})();
+
+/* ---------- auth ---------- */
+function hello(cb){
+  const name=($('nameIn').value||store.get('bk_name')||'').trim();
+  socket.emit('hello',{initData:tg?tg.initData:'',guestId,guestName:name||'Mehmon'},r=>{
+    if(r&&r.user){ME=r.user;cb&&cb();}
+    else $('homeErr').textContent=(r&&r.error)||'Ulanib bölmadi';
+  });
+}
+if(!inTg){$('nameIn').style.display='';$('nameIn').value=store.get('bk_name')||'';}
+$('nameIn').addEventListener('change',()=>store.set('bk_name',$('nameIn').value.trim()));
+function needName(){ if(inTg) return true; const n=$('nameIn').value.trim(); if(!n){$('homeErr').textContent='Ismingizni yozing';$('nameIn').focus();return false;} store.set('bk_name',n); return true; }
+
+document.querySelectorAll('[data-create]').forEach(b=>b.onclick=()=>{
+  if(!needName())return;
+  hello(()=>socket.emit('create',{size:+b.dataset.create},r=>{ if(r.error) $('homeErr').textContent=r.error; else {store.set('bk_room',r.code);} }));
+});
+$('joinBtn').onclick=()=>{ if(!needName())return; joinRoom($('codeIn').value); };
+function joinRoom(code){
+  code=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,''); if(!code){$('homeErr').textContent='Xona kodini yozing';return;}
+  hello(()=>socket.emit('join',{code},r=>{ if(r.error){$('homeErr').textContent=r.error;store.set('bk_room','');} else store.set('bk_room',r.code); }));
+}
+socket.on('connect',()=>{
+  const sp=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.start_param;
+  const q=new URLSearchParams(location.search).get('r');
+  const code=(sp||q||store.get('bk_room')||'').toUpperCase();
+  if(code && (inTg || store.get('bk_name'))) joinRoom(code);
+  else if(inTg) hello();
+});
+
+/* ---------- lobby ---------- */
+$('inviteBtn').onclick=()=>{
+  if(!ST)return; const code=ST.room.code;
+  const link=CFG.bot?(CFG.app?`https://t.me/${CFG.bot}/${CFG.app}?startapp=${code}`:`https://t.me/${CFG.bot}?start=${code}`):`${location.origin}/?r=${code}`;
+  const text=`🃏 Burkozel öynaymiz! Xona: ${code}`;
+  const share=`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
+  if(tg&&tg.openTelegramLink&&inTg) tg.openTelegramLink(share);
+  else if(navigator.share) navigator.share({title:'Burkozel',text,url:link}).catch(()=>{});
+  else {navigator.clipboard&&navigator.clipboard.writeText(link);toast('Havola nusxalandi');}
+};
+$('leaveBtn').onclick=()=>{socket.emit('leave');store.set('bk_room','');ST=null;show('home');};
+$('startBtn').onclick=()=>socket.emit('start',{},r=>{if(r&&r.error)$('lbErr').textContent=r.error;});
+function teamOf(i,size){return i%(size/2);}
+function initials(n){return (n||'?').trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase();}
+function avatar(s){const d=document.createElement('div');d.className='av';if(s&&s.photo){d.style.backgroundImage=`url("${s.photo}")`;}else d.textContent=s?(s.bot?'🤖':initials(s.name)):'+';return d;}
+function renderLobby(){
+  const R=ST.room, host=ME&&R.host===ME.key;
+  $('lbCode').textContent=R.code;
+  $('lbInfo').textContent=`${R.size} kişi · ${R.size/2} juft · şeriklar bir xil rangda`;
+  const box=$('seats');box.innerHTML='';
+  // tartib: jamoalar bo'yicha
+  const order=[];for(let t=0;t<R.size/2;t++)for(let i=0;i<R.size;i++)if(teamOf(i,R.size)===t)order.push(i);
+  order.forEach(i=>{
+    const s=R.seats[i],t=teamOf(i,R.size);
+    const el=document.createElement('div');el.className='seat t'+t;
+    el.appendChild(avatar(s));
+    const nm=document.createElement('div');nm.className='nm';
+    nm.innerHTML=s?`${esc(s.name)}${i===ST.you?' <span class="x">(siz)</span>':''}${!s.online?' <span class="x">· oflayn</span>':''}`:`<span class="x">Böş joy</span>`;
+    el.appendChild(nm);
+    const tag=document.createElement('span');tag.className='tag t'+t;tag.textContent=(t+1)+'-juft';el.appendChild(tag);
+    if(!s){
+      if(host){const b=document.createElement('button');b.className='btn ghost sm';b.textContent='+ Bot';b.onclick=e=>{e.stopPropagation();socket.emit('addBot',{seat:i});};el.appendChild(b);}
+      el.onclick=()=>socket.emit('seat',{seat:i});el.style.cursor='pointer';
+    }else if(host&&s.bot){const b=document.createElement('button');b.className='btn ghost sm';b.textContent='✕';b.onclick=()=>socket.emit('removeSeat',{seat:i});el.appendChild(b);}
+    box.appendChild(el);
+  });
+  const full=R.seats.every(Boolean);
+  $('startBtn').style.display=host?'':'none';
+  $('startBtn').disabled=!full;
+  $('lbErr').textContent=host?(full?'':'Böş joylarga döstlaringizni taklif qiling yoki bot qöşing'):'Xona egasi öyinni boşlaşini kuting…';
+}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+/* ---------- game ---------- */
+function relPos(rel,size){
+  const P4=[[50,100],[9,46],[50,7],[91,46]];
+  const P6=[[50,100],[9,66],[9,24],[50,7],[91,24],[91,66]];
+  return (size===4?P4:P6)[rel];
+}
+function sortHand(h,trump){
+  const order=['♠','♥','♣','♦'].filter(s=>s!==trump).concat(trump?[trump]:[]);
+  return h.slice().sort((a,b)=>order.indexOf(a.s)-order.indexOf(b.s)||RANKS.indexOf(a.r)-RANKS.indexOf(b.r));
+}
+function sameSuit(cs){return cs.length&&cs.every(c=>c.s===cs[0].s);}
+function beats(a,d,tr){ if(d.s===a.s) return RANKS.indexOf(d.r)>RANKS.indexOf(a.r); return !!tr&&d.s===tr&&a.s!==tr; }
+function perms(a){if(a.length<=1)return[a.slice()];const o=[];a.forEach((x,i)=>perms(a.slice(0,i).concat(a.slice(i+1))).forEach(p=>o.push([x].concat(p))));return o;}
+function canBeat(att,def,tr){return att.length===def.length&&perms(def).some(p=>p.every((d,i)=>beats(att[i],d,tr)));}
+
+function renderGame(){
+  const G=ST.game,R=ST.room,you=ST.you,size=R.size;
+  // teams
+  const tb=$('teamsBar');tb.innerHTML='';
+  G.teams.forEach((t,i)=>{const c=document.createElement('span');c.className='chip';c.style.borderColor=`var(--t${i})`;
+    c.innerHTML=`<span style="color:var(--t${i})">●</span> ${i+1}-juft <b>${t.pen}</b>/12${t.out?' · çiqdi':''}${teamOf(you,size)===i?' · siz':''}`;tb.appendChild(c);});
+  // deck + trump
+  const dc=$('deckCards');dc.innerHTML='';
+  if(G.deck>0){const b=cardEl(null);dc.appendChild(b);const n=document.createElement('div');n.style.textAlign='center';n.textContent=G.deck;dc.appendChild(n);}
+  const ts=$('trumpS');ts.textContent=G.trump||'?';ts.style.color=G.trump?(isRed(G.trump)?'#ff8a8a':'#fff'):'#ffd76a';
+  // players
+  document.querySelectorAll('.pl').forEach(e=>e.remove());
+  const area=$('tableArea');
+  for(let i=0;i<size;i++){
+    if(i===you) continue;
+    const rel=(i-you+size)%size, [x,y]=relPos(rel,size), s=R.seats[i], gs=G.seats[i];
+    const el=document.createElement('div');el.className='pl'+(G.turn===i&&G.phase==='play'?' turn':'')+(gs.out?' out':'');el.dataset.seat=i;
+    el.style.left=x+'%';el.style.top=y+'%';el.style.setProperty('--tc',`var(--t${gs.team})`);
+    const av=avatar(s);if(!s.online){const o=document.createElement('i');o.className='off';av.appendChild(o);}
+    el.appendChild(av);
+    const nm=document.createElement('div');nm.className='nm';nm.textContent=s.name+(gs.team===G.seats[you].team?' 🤝':'');el.appendChild(nm);
+    const mini=document.createElement('div');mini.className='mini';for(let k=0;k<gs.cards;k++)mini.appendChild(cardEl(null));el.appendChild(mini);
+    area.appendChild(el);
+  }
+  // plays
+  const pb=$('plays');pb.innerHTML='';
+  const T=G.trick;
+  if(T&&T.plays.length){
+    T.plays.forEach((p,k)=>{
+      const el=document.createElement('div');el.className='play'+(T.best===p.seat?' best':'')+(k>=prevPlays?' new':'');
+      const who=document.createElement('div');who.className='who';who.innerHTML=`<span style="color:var(--t${G.seats[p.seat].team})">●</span> ${p.seat===you?'Siz':esc(R.seats[p.seat].name)}${p.bura?' · <b>BURA</b>':''}${!p.lead&&!p.beat?' · yopdi':''}`;
+      const cs=document.createElement('div');cs.className='cs';
+      if(p.cards) p.cards.forEach(c=>cs.appendChild(cardEl(c))); else for(let j=0;j<p.count;j++)cs.appendChild(cardEl(null));
+      el.appendChild(who);el.appendChild(cs);pb.appendChild(el);
+    });
+  }
+  prevPlays=T?T.plays.length:0;
+  // hand
+  const mh=$('myHand');mh.innerHTML='';
+  const hand=sortHand(G.hand,G.trump);
+  SEL=SEL.filter(id=>hand.some(c=>c.id===id));
+  const n=Math.max(4,hand.length);
+  mh.style.setProperty('--cw',`min(${Math.floor(88/n)}vw,92px)`);
+  hand.forEach(c=>{const e=cardEl(c);e.classList.add('mine');if(G.trump&&c.s===G.trump)e.classList.add('tr');if(SEL.includes(c.id))e.classList.add('sel');e.onclick=()=>toggle(c);mh.appendChild(e);});
+  // action
+  const my=G.turn===you&&G.phase==='play';
+  const btn=$('actBtn'), sel=hand.filter(c=>SEL.includes(c.id));
+  let hint='';
+  if(G.phase==='play'){
+    if(my){
+      if(!T.plays.length){
+        btn.textContent='Yuriş';btn.disabled=!(sel.length&&sameSuit(sel)&&sel.length<=G.maxLead);
+        hint=sel.length===4&&sameSuit(sel)?'<b>Bura!</b> Hamma 4 tadan karta beradi':`Sizning yurişingiz: bir xil mastdagi 1–${Math.min(3,G.maxLead)} ta karta${G.maxLead>=4?' (4 ta bir xil mast — bura)':''}`;
+      }else{
+        const best=T.plays.find(p=>p.seat===T.best);
+        if(sel.length===T.n){const ok=best&&best.cards&&canBeat(best.cards,sel,G.trump);btn.textContent=ok?'Uriş':'Yopib beriş';btn.disabled=false;}
+        else{btn.textContent=`${sel.length}/${T.n}`;btn.disabled=true;}
+        hint=`Javob bering: ${T.n} ta karta tanlang`+(G.seats[T.best].team===G.seats[you].team?' · <span style="color:#9ff5b0">şerigingiz olayapti</span>':'');
+      }
+    }else{
+      btn.textContent='Kuting';btn.disabled=true;
+      const ts=R.seats[G.turn];hint=ts?`${esc(ts.name)} öylayapti…`:'';
+    }
+  }else if(G.phase==='trickDone'){btn.textContent='…';btn.disabled=true;const w=R.seats[T.best];hint=`${T.best===you?'Siz':esc(w.name)} oldi`;}
+  $('hint').innerHTML=hint;
+  $('nudgeBtn').style.display=(G.phase==='play'&&!my&&R.seats[G.turn]&&!R.seats[G.turn].bot)?'':'none';
+  if(my&&lastTurn!==you){haptic('turn');}
+  lastTurn=G.phase==='play'?G.turn:-2;
+  // result overlays
+  if(G.phase==='roundEnd'||G.phase==='gameOver') showResult(); else $('result').classList.remove('on');
+}
+function showResult(){
+  const G=ST.game,R=ST.room,res=G.result,you=ST.you,host=ME&&R.host===ME.key;
+  const myTeam=G.seats[you].team;
+  let title,icon;
+  if(G.phase==='gameOver'){ const w=G.winnerTeam; title=w===myTeam?'Tabriklaymiz, juftingiz g‘olib!':(w==null?'Öyin tugadi':`${w+1}-juft g‘olib böldi`); icon=w===myTeam?'🏆':'🃏'; }
+  else { const mine=res.teams[myTeam]; title=mine.win?'Raundni yutdingiz!':(mine.pen?`Juftingizga +${mine.pen} jarima`:'Jarimasiz qoldingiz'); icon=mine.win?'🎉':(mine.pen?'😕':'👌'); }
+  const rows=res.teams.filter(t=>!t.out||t.outNow).map(t=>`<tr><td><span style="color:var(--t${t.team})">●</span> ${t.team+1}-juft${t.team===myTeam?' (siz)':''}${t.win?' 🏅':''}</td><td class="r">${t.points}</td><td class="r">${t.pen?'+'+t.pen:'0'}</td><td class="r"><b>${t.total}</b>${t.outNow?' ❌':''}</td></tr>`).join('');
+  const left=Math.max(0,Math.ceil(((R.deadline||0)-Date.now())/1000));
+  $('resultBox').innerHTML=`<h2>${title}</h2><div class="big">${icon}</div>
+    <p>${res.trump?`Zot: <b style="color:${isRed(res.trump)?'#c4161c':'#111'}">${res.trump}</b>`:''}</p>
+    <table><tr><th>Juft</th><th class="r">Ball</th><th class="r">Jarima</th><th class="r">Jami</th></tr>${rows}</table>
+    ${G.phase==='gameOver'?(host?'<button class="btn" id="nextBtn">Yangi öyin</button>':'<p>Xona egasi yangi öyin boşlaşi mumkin.</p>'):`<button class="btn" id="nextBtn">Keyingi raund${left?` (${left})`:''}</button>`}`;
+  $('result').classList.add('on');
+  const nb=$('nextBtn');if(nb)nb.onclick=()=>socket.emit('next');
+}
+function toggle(c){
+  const G=ST.game;if(!(G.phase==='play'&&G.turn===ST.you))return;
+  const i=SEL.indexOf(c.id);
+  if(i>=0)SEL.splice(i,1);
+  else{
+    const lim=G.trick.plays.length?G.trick.n:Math.min(4,G.maxLead);
+    if(SEL.length>=lim){ if(lim===1)SEL=[]; else return; }
+    if(!G.trick.plays.length&&SEL.length){const f=G.hand.find(x=>x.id===SEL[0]);if(f&&f.s!==c.s)SEL=[];}
+    SEL.push(c.id);
+  }
+  haptic();renderGame();
+}
+$('actBtn').onclick=()=>{
+  if(!SEL.length)return;
+  socket.emit('play',{ids:SEL},r=>{if(r&&r.error)toast(r.error);else SEL=[];});
+};
+$('nudgeBtn').onclick=()=>{socket.emit('nudge');$('nudgeBtn').disabled=true;setTimeout(()=>$('nudgeBtn').disabled=false,8000);};
+
+/* timer */
+setInterval(()=>{
+  if(!ST||!ST.game)return;
+  const R=ST.room,G=ST.game,f=$('timerFill');
+  if(G.phase==='play'&&R.deadline){const left=R.deadline-Date.now(),tot=(CFG.turnSec||40)*1000;f.style.width=Math.max(0,Math.min(100,left/tot*100))+'%';f.style.background=left<10000?'#ff6b6b':'#ffd76a';}
+  else f.style.width='0';
+  if(G.phase==='roundEnd'){const nb=$('nextBtn');if(nb){const l=Math.max(0,Math.ceil((R.deadline-Date.now())/1000));nb.textContent=`Keyingi raund${l?` (${l})`:''}`;}}
+},250);
+
+/* events */
+const SN=s=>ST&&ST.room.seats[s]?(s===ST.you?'Siz':ST.room.seats[s].name):'';
+function handleEvents(evs){
+  evs.forEach(e=>{
+    if(e.type==='trump') toast(`🔔 Oxirgi karta ${esc(SN(e.seat))}ga çiqdi. <b style="font-size:20px">Zot: ${e.suit}</b>`,3200);
+    else if(e.type==='lead'&&e.bura) toast(`<b>BURA!</b> ${esc(SN(e.seat))} — hamma 4 tadan beradi`,2200);
+    else if(e.type==='timeout') toast(`⏱ ${esc(SN(e.seat))} — vaqt tugadi, avtomatik yurildi`,2200);
+    else if(e.type==='round') {SEL=[];}
+  });
+}
+socket.on('state',s=>{
+  const wasGame=ST&&ST.game;
+  ST=s;
+  if(s.events&&s.events.length) handleEvents(s.events);
+  if(!s.game){show('lobby');renderLobby();}
+  else{show('game');if(!wasGame)prevPlays=0;renderGame();}
+});
+socket.on('nudge',d=>{ if(!ST)return; if(d.to===ST.you){toast(`⏰ ${esc(SN(d.from))}: Tezroq yuring!`,2200);haptic('turn');} });
+
+/* ---------- voice ---------- */
+let rec=null,chunks=[],recStart=0,recStream=null;
+async function startRec(){
+  if(rec)return;
+  try{
+    recStream=await navigator.mediaDevices.getUserMedia({audio:true});
+    const types=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus'];
+    const mime=types.find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||'';
+    rec=new MediaRecorder(recStream,mime?{mimeType:mime,audioBitsPerSecond:24000}:undefined);
+    chunks=[];rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+    rec.onstop=sendRec;rec.start();recStart=Date.now();$('mic').classList.add('rec');haptic();
+    clearTimeout(startRec.t);startRec.t=setTimeout(stopRec,20000);
+  }catch(e){toast('Mikrofonga ruxsat berilmadi');rec=null;}
+}
+function stopRec(){ if(rec&&rec.state!=='inactive'){rec.stop();} $('mic').classList.remove('rec'); }
+function sendRec(){
+  const dur=(Date.now()-recStart)/1000; const type=rec.mimeType||'audio/webm';
+  recStream&&recStream.getTracks().forEach(t=>t.stop()); rec=null;
+  if(dur<0.6){toast('Bosib turib gapiring');return;}
+  const blob=new Blob(chunks,{type});
+  const fr=new FileReader();fr.onload=()=>{socket.emit('voice',{data:fr.result,mime:type,dur:Math.round(dur)});toast('🎤 Yuborildi',1000);};fr.readAsDataURL(blob);
+}
+const mic=$('mic');
+['pointerdown'].forEach(ev=>mic.addEventListener(ev,e=>{e.preventDefault();startRec();}));
+['pointerup','pointerleave','pointercancel'].forEach(ev=>mic.addEventListener(ev,()=>stopRec()));
+socket.on('voice',v=>{
+  if(!ST)return;
+  const a=new Audio(v.data);
+  const mine=v.seat===ST.you;
+  if(!mine) a.play().catch(()=>{});
+  const el=document.querySelector(`.pl[data-seat="${v.seat}"]`);
+  if(el){const b=document.createElement('div');b.className='bubble';b.textContent=`🎤 ${v.dur||1}s ▶`;b.onclick=()=>a.play().catch(()=>{});el.appendChild(b);setTimeout(()=>b.remove(),12000);}
+  else if(!mine) toast(`🎤 ${esc(v.name)}`,1500);
+});
+
+/* rules */
+document.querySelectorAll('[data-rules]').forEach(b=>b.onclick=()=>$('rules').classList.add('on'));
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('.ov').classList.remove('on'));
+})();
+</script>
+</body>
+</html>

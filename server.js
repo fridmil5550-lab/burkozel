@@ -1,0 +1,263 @@
+'use strict';
+const path = require('path');
+const crypto = require('crypto');
+const http = require('http');
+const express = require('express');
+const { Server } = require('socket.io');
+const { Game } = require('./game');
+
+const PORT = process.env.PORT || 3000;
+const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
+const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/+$/, '');
+const TURN_SEC = +(process.env.TURN_SEC || 40);
+const ALLOW_GUEST = process.env.ALLOW_GUEST !== '0';
+let BOT_USERNAME = process.env.BOT_USERNAME || '';
+const APP_SHORT = process.env.APP_SHORT_NAME || ''; // BotFather /newapp qisqa nomi (ixtiyoriy)
+
+const app = express();
+app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h' }));
+app.get('/config', (req, res) => res.json({ bot: BOT_USERNAME, app: APP_SHORT, turnSec: TURN_SEC }));
+app.get('/health', (req, res) => res.json({ ok: true, rooms: rooms.size }));
+const server = http.createServer(app);
+const io = new Server(server, { maxHttpBufferSize: 1.5e6, cors: { origin: '*' } });
+
+/* ---------- Telegram initData tekshiruvi ---------- */
+function checkInitData(initData) {
+  if (!initData || !BOT_TOKEN) return null;
+  try {
+    const p = new URLSearchParams(initData);
+    const hash = p.get('hash'); p.delete('hash');
+    const dcs = [...p.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => `${k}=${v}`).join('\n');
+    const secret = crypto.createHmac('sha256', 'WebAppData').update(BOT_TOKEN).digest();
+    const calc = crypto.createHmac('sha256', secret).update(dcs).digest('hex');
+    if (calc !== hash) return null;
+    const authDate = +p.get('auth_date');
+    if (authDate && Date.now() / 1000 - authDate > 86400 * 7) return null;
+    const u = JSON.parse(p.get('user') || '{}');
+    if (!u.id) return null;
+    const name = [u.first_name, u.last_name].filter(Boolean).join(' ').slice(0, 24) || u.username || 'Öyinçi';
+    return { key: 'tg:' + u.id, name, photo: u.photo_url || null };
+  } catch (e) { return null; }
+}
+
+/* ---------- xonalar ---------- */
+const rooms = new Map();
+const BOT_NAMES = ['Bot Anvar', 'Bot Dilshod', 'Bot Sardor', 'Bot Jasur', 'Bot Otabek', 'Bot Ulug\u2018bek'];
+function code4() {
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let c; do { c = Array.from({ length: 4 }, () => A[Math.floor(Math.random() * A.length)]).join(''); } while (rooms.has(c));
+  return c;
+}
+function roomMeta(room) {
+  return {
+    code: room.code, size: room.size, host: room.host,
+    seats: room.seats.map(s => s ? { name: s.name, bot: !!s.bot, online: s.bot || !!s.sid, photo: s.photo || null } : null),
+    started: !!room.game, deadline: room.deadline || 0
+  };
+}
+function seatOf(room, key) { return room.seats.findIndex(s => s && s.key === key); }
+function broadcast(room) {
+  const meta = roomMeta(room);
+  room.seats.forEach((s, i) => {
+    if (!s || s.bot || !s.sid) return;
+    const sock = io.sockets.sockets.get(s.sid);
+    if (sock) sock.emit('state', { room: meta, you: i, game: room.game ? room.game.view(i) : null, events: room.lastEvents || [] });
+  });
+  room.lastEvents = [];
+}
+function flushEvents(room) {
+  if (room.game) { room.lastEvents = (room.lastEvents || []).concat(room.game.events); room.game.events = []; }
+}
+function clearTimers(room) { clearTimeout(room.tTurn); clearTimeout(room.tBot); clearTimeout(room.tCollect); clearTimeout(room.tNext); room.deadline = 0; }
+function step(room) {
+  clearTimers(room);
+  const g = room.game;
+  if (!g) return broadcast(room);
+  flushEvents(room);
+  if (g.phase === 'play') {
+    const s = g.turn, seat = room.seats[s];
+    if (seat && seat.bot) {
+      room.tBot = setTimeout(() => { const e = g.play(s, g.botMove(s)); if (e) console.error('bot', e); step(room); }, 900 + Math.random() * 700);
+    } else {
+      // odam: taymer, vaqt tugasa avtomatik yuriladi
+      room.deadline = Date.now() + TURN_SEC * 1000;
+      room.tTurn = setTimeout(() => {
+        if (g.phase !== 'play' || g.turn !== s) return;
+        g.play(s, g.botMove(s));
+        room.lastEvents = (room.lastEvents || []).concat([{ type: 'timeout', seat: s }]);
+        step(room);
+      }, TURN_SEC * 1000 + 300);
+    }
+  } else if (g.phase === 'trickDone') {
+    room.tCollect = setTimeout(() => { g.collect(); step(room); }, 1700);
+  } else if (g.phase === 'roundEnd') {
+    room.deadline = Date.now() + 15000;
+    room.tNext = setTimeout(() => { if (g.phase === 'roundEnd') { g.startRound(); step(room); } }, 15000);
+  }
+  broadcast(room);
+}
+function startGame(room) {
+  room.game = new Game(room.size, room.seats.map(s => s.name));
+  room.game.startRound();
+  step(room);
+}
+
+io.on('connection', sock => {
+  sock.on('hello', (d, ack) => {
+    d = d || {};
+    let user = checkInitData(d.initData);
+    if (!user) {
+      if (!ALLOW_GUEST) return ack && ack({ error: 'Telegram orqali kiring' });
+      const gid = String(d.guestId || '').replace(/[^a-z0-9]/gi, '').slice(0, 24) || crypto.randomBytes(6).toString('hex');
+      user = { key: 'g:' + gid, name: String(d.guestName || 'Mehmon').trim().slice(0, 24) || 'Mehmon', guest: true };
+    }
+    sock.data.user = user;
+    ack && ack({ user });
+  });
+  const need = ack => { if (!sock.data.user) { ack && ack({ error: 'Avval kiring' }); return false; } return true; };
+  const myRoom = () => sock.data.room && rooms.get(sock.data.room);
+
+  sock.on('create', (d, ack) => {
+    if (!need(ack)) return;
+    const size = +(d && d.size) === 6 ? 6 : 4;
+    const code = code4();
+    const u = sock.data.user;
+    const room = { code, size, host: u.key, seats: Array(size).fill(null), game: null, created: Date.now(), touched: Date.now() };
+    room.seats[0] = { key: u.key, name: u.name, photo: u.photo, sid: sock.id };
+    rooms.set(code, room);
+    sock.join(code); sock.data.room = code;
+    ack && ack({ code });
+    broadcast(room);
+  });
+  sock.on('join', (d, ack) => {
+    if (!need(ack)) return;
+    const code = String(d && d.code || '').toUpperCase().trim();
+    const room = rooms.get(code);
+    if (!room) return ack && ack({ error: 'Bunday xona topilmadi' });
+    const u = sock.data.user;
+    let i = seatOf(room, u.key);
+    if (i < 0) {
+      if (room.game) return ack && ack({ error: 'Öyin boşlangan, joy yöq' });
+      i = room.seats.findIndex(s => !s);
+      if (i < 0) return ack && ack({ error: 'Xona töla' });
+      room.seats[i] = { key: u.key, name: u.name, photo: u.photo, sid: sock.id };
+    } else {
+      room.seats[i].sid = sock.id;
+      room.seats[i].name = u.name;
+    }
+    sock.join(code); sock.data.room = code; room.touched = Date.now();
+    ack && ack({ code });
+    broadcast(room);
+  });
+  sock.on('seat', (d) => {
+    const room = myRoom(); if (!room || room.game) return;
+    const to = +d.seat, from = seatOf(room, sock.data.user.key);
+    if (from < 0 || to < 0 || to >= room.size || room.seats[to]) return;
+    room.seats[to] = room.seats[from]; room.seats[from] = null;
+    broadcast(room);
+  });
+  sock.on('addBot', (d) => {
+    const room = myRoom(); if (!room || room.game || room.host !== sock.data.user.key) return;
+    let i = d && d.seat != null ? +d.seat : room.seats.findIndex(s => !s);
+    if (i < 0 || room.seats[i]) i = room.seats.findIndex(s => !s);
+    if (i < 0) return;
+    const used = room.seats.filter(Boolean).map(s => s.name);
+    const name = BOT_NAMES.find(n => !used.includes(n)) || 'Bot';
+    room.seats[i] = { key: 'bot:' + i + ':' + Date.now(), name, bot: true };
+    broadcast(room);
+  });
+  sock.on('removeSeat', (d) => {
+    const room = myRoom(); if (!room || room.game || room.host !== sock.data.user.key) return;
+    const i = +d.seat; const s = room.seats[i];
+    if (s && s.key !== room.host) { room.seats[i] = null; broadcast(room); }
+  });
+  sock.on('start', (d, ack) => {
+    const room = myRoom(); if (!room || room.game) return;
+    if (room.host !== sock.data.user.key) return ack && ack({ error: 'Faqat xona egasi boşlaydi' });
+    if (room.seats.some(s => !s)) return ack && ack({ error: 'Hamma joy tölişi kerak (bot qöşsa ham böladi)' });
+    startGame(room); ack && ack({ ok: true });
+  });
+  sock.on('play', (d, ack) => {
+    const room = myRoom(); if (!room || !room.game) return;
+    const i = seatOf(room, sock.data.user.key);
+    const err = room.game.play(i, (d && d.ids || []).map(Number));
+    if (err) return ack && ack({ error: err });
+    room.touched = Date.now();
+    ack && ack({ ok: true });
+    step(room);
+  });
+  sock.on('next', () => {
+    const room = myRoom(); if (!room || !room.game) return;
+    const g = room.game;
+    if (g.phase === 'roundEnd') { g.startRound(); step(room); }
+    else if (g.phase === 'gameOver' && room.host === sock.data.user.key) { startGame(room); }
+  });
+  sock.on('voice', (d) => {
+    const room = myRoom(); if (!room || !d || typeof d.data !== 'string' || d.data.length > 1.4e6) return;
+    const i = seatOf(room, sock.data.user.key); if (i < 0) return;
+    io.to(room.code).emit('voice', { seat: i, name: room.seats[i].name, data: d.data, mime: String(d.mime || 'audio/webm').slice(0, 40), dur: +d.dur || 0 });
+  });
+  sock.on('nudge', () => {
+    const room = myRoom(); if (!room || !room.game) return;
+    const i = seatOf(room, sock.data.user.key);
+    io.to(room.code).emit('nudge', { from: i, to: room.game.turn });
+  });
+  sock.on('leave', () => {
+    const room = myRoom(); if (!room) return;
+    const i = seatOf(room, sock.data.user.key);
+    sock.leave(room.code); sock.data.room = null;
+    if (i >= 0 && !room.game) { room.seats[i] = null; if (room.host === sock.data.user.key) { const h = room.seats.find(s => s && !s.bot); room.host = h ? h.key : null; } }
+    else if (i >= 0) room.seats[i].sid = null;
+    if (room.seats.every(s => !s || s.bot)) { clearTimers(room); rooms.delete(room.code); return; }
+    broadcast(room);
+  });
+  sock.on('disconnect', () => {
+    const room = myRoom(); if (!room) return;
+    const i = seatOf(room, sock.data.user && sock.data.user.key);
+    if (i >= 0 && room.seats[i].sid === sock.id) { room.seats[i].sid = null; broadcast(room); }
+  });
+});
+
+// eski xonalarni tozalash
+setInterval(() => {
+  const now = Date.now();
+  for (const [c, r] of rooms) {
+    const anyone = r.seats.some(s => s && !s.bot && s.sid);
+    if ((!anyone && now - r.touched > 30 * 60e3) || now - r.touched > 6 * 3600e3) { clearTimers(r); rooms.delete(c); }
+  }
+}, 60e3);
+
+/* ---------- Telegram bot (/start, menyu tugmasi) ---------- */
+async function tg(method, body) {
+  const r = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
+  return r.json();
+}
+async function botLoop() {
+  if (!BOT_TOKEN || !PUBLIC_URL) { console.log('Telegram bot o\u2018chiq (TELEGRAM_BOT_TOKEN yoki PUBLIC_URL yo\u2018q)'); return; }
+  try {
+    const me = await tg('getMe'); if (me.ok) BOT_USERNAME = me.result.username;
+    await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Öynaş', web_app: { url: PUBLIC_URL + '/' } } });
+    await tg('setMyCommands', { commands: [{ command: 'start', description: 'Öyinni oçiş' }] });
+    console.log('Bot:', BOT_USERNAME);
+  } catch (e) { console.error('bot init', e.message); }
+  let offset = 0;
+  for (;;) {
+    try {
+      const r = await tg('getUpdates', { offset, timeout: 50, allowed_updates: ['message'] });
+      if (r.ok) for (const u of r.result) {
+        offset = u.update_id + 1;
+        const m = u.message; if (!m || !m.text) continue;
+        if (m.text.startsWith('/start')) {
+          const payload = (m.text.split(' ')[1] || '').replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(0, 8);
+          const url = PUBLIC_URL + '/' + (payload ? '?r=' + payload : '');
+          const text = payload
+            ? `🃏 Sizni Burkozel öyiniga taklif qilişdi!\nXona: <b>${payload}</b>\n\nPastdagi tugmani bosing.`
+            : '🃏 <b>Burkozel</b> — döstlar bilan juft bölib öynaladigan karta öyini.\n\nPastdagi tugmani bosing, xona oçing va döstlaringizni taklif qiling.';
+          await tg('sendMessage', { chat_id: m.chat.id, text, parse_mode: 'HTML', reply_markup: { inline_keyboard: [[{ text: payload ? '🃏 Xonaga kiriş' : '🃏 Öyinni oçiş', web_app: { url } }]] } });
+        }
+      }
+    } catch (e) { await new Promise(r => setTimeout(r, 3000)); }
+  }
+}
+
+server.listen(PORT, () => { console.log('Burkozel server', PORT); botLoop(); });

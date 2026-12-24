@@ -197,7 +197,7 @@ input::placeholder{color:rgba(255,255,255,.5)}
   <div id="topbar"><div id="teamsBar"></div><button class="btn ghost sm" data-rules>?</button></div>
   <div class="ad slim" id="adGame"></div>
   <div id="tableArea">
-    <div id="deckBox"><div id="deckCards"></div><div id="trumpBox"><span>Zot</span><b id="trumpS">?</b></div></div>
+    <div id="deckBox"><div id="deckCards"></div><div id="trumpBox"><span id="trumpLbl">Zot</span><b id="trumpS">?</b></div></div>
     <div id="center"><div id="plays"></div></div>
   </div>
   <div id="hint"></div>
@@ -218,7 +218,7 @@ input::placeholder{color:rgba(255,255,255,.5)}
   <h2>bura.uz — öyin qoidalari</h2>
   <ul>
     <li>Juft bölib öynaladi: 4 kişi (2 juft) yoki 6 kişi (3 juft). Şerigingiz qarşingizda öltiradi.</li>
-    <li>36 ta karta, har kimga 4 tadan. Keyingi karta oçiladi — uning masti <b>zot</b>. U kartalar tagiga oçiq qöyiladi, qolganlari ustida turadi. Oxirida kimning navbati kelsa, zot kartani öşa oladi.</li>
+    <li>36 ta karta, har kimga 4 tadan. Keyingi karta oçiladi — bu <b>1-zot</b>. Uning tagida bitta yopiq karta qoladi, qolgan kartalar ustida turadi.</li><li>Oxirgi yopiq kartani kim olsa, uni oçib zotni aytadi: uning masti <b>2-zot</b> böladi, 1-zot esa öz kuçini yöqotib oddiy mastga aylanadi.</li>
     <li>Kuçi: 6, 7, 8, 9, J, Q, K, 10, A. Ballar: A — 11, 10 — 10, K — 4, Q — 3, J — 2 (jami 120).</li>
     <li>Bir xil mastdagi 1, 2 yoki 3 ta karta bilan yuriladi. 4 ta bir xil mast — <b>bura</b>: hamma 4 tadan karta beradi. Kuçi yetsa burani ham uriş mumkin.</li>
     <li>Qolganlar navbat bilan aynan şunça karta qöyadi. Eng kuçli urgan stoldagi hamma kartani oladi va keyin u yuradi. Urolmagan karta yopib beradi.</li>
@@ -367,11 +367,12 @@ function renderGame(){
   if(G.deck>0){
     const wrap=document.createElement('div');wrap.className='deckWrap';
     if(G.trumpCard){const t=cardEl(G.trumpCard);t.classList.add('trumpCard');wrap.appendChild(t);}
-    if(G.deck>1){const b=cardEl(null);b.classList.add('stackCard');wrap.appendChild(b);}
+    if(G.deck>1||!G.trumpCard){const b=cardEl(null);b.classList.add('stackCard');wrap.appendChild(b);}
     dc.appendChild(wrap);
     const n=document.createElement('div');n.className='deckCount';n.textContent=G.deck+' ta';dc.appendChild(n);
   }
   const ts=$('trumpS');ts.textContent=G.trump||'?';ts.style.color=G.trump?(isRed(G.trump)?'#ff8a8a':'#fff'):'#ffd76a';
+  $('trumpLbl').textContent=G.secondTrump?'2-zot':'Zot';
   // players
   document.querySelectorAll('.pl').forEach(e=>e.remove());
   const area=$('tableArea');
@@ -442,7 +443,7 @@ function showResult(){
   const rows=res.teams.filter(t=>!t.out||t.outNow).map(t=>`<tr><td><span style="color:var(--t${t.team})">●</span> ${t.team+1}-juft${t.team===myTeam?' (siz)':''}${t.win?' 🏅':''}</td><td class="r">${t.points}</td><td class="r">${t.pen?'+'+t.pen:'0'}</td><td class="r"><b>${t.total}</b>${t.outNow?' ❌':''}</td></tr>`).join('');
   const left=Math.max(0,Math.ceil(((R.deadline||0)-Date.now())/1000));
   $('resultBox').innerHTML=`<h2>${title}</h2><div class="big">${icon}</div>
-    <p>${res.trump?`Zot: <b style="color:${isRed(res.trump)?'#c4161c':'#111'}">${res.trump}</b>`:''}</p>
+    <p>${res.trump?`${res.secondTrump?`1-zot: <b>${res.firstTrump}</b> → 2-zot: `:'Zot: '}<b style="color:${isRed(res.trump)?'#c4161c':'#111'}">${res.trump}</b>`:''}</p>
     <table><tr><th>Juft</th><th class="r">Ball</th><th class="r">Jarima</th><th class="r">Jami</th></tr>${rows}</table>
     ${resultAd()}${G.phase==='gameOver'?(host?'<button class="btn" id="nextBtn">Yangi öyin</button>':'<p>Xona egasi yangi öyin boşlaşi mumkin.</p>'):`<button class="btn" id="nextBtn">Keyingi raund${left?` (${left})`:''}</button>`}`;
   $('result').classList.add('on');
@@ -480,7 +481,7 @@ setInterval(()=>{
 const SN=s=>ST&&ST.room.seats[s]?(s===ST.you?'Siz':ST.room.seats[s].name):'';
 function handleEvents(evs){
   evs.forEach(e=>{
-    if(e.type==='trump') toast(`🔔 Zot karta ${esc(SN(e.seat))}ga çiqdi <b style="font-size:18px">${e.card.r}${e.suit}</b>`,2600);
+    if(e.type==='trump2') toast(`🔔 ${esc(SN(e.seat))} oxirgi kartani oldi: <b style="font-size:18px">${e.card.r}${e.suit}</b><br>Yangi zot — <b style="font-size:20px">${e.suit}</b>${e.old&&e.old!==e.suit?`<br><small>${e.old} endi oddiy mast</small>`:''}`,3600);
     else if(e.type==='lead'&&e.bura) toast(`<b>BURA!</b> ${esc(SN(e.seat))} — hamma 4 tadan beradi`,2200);
     else if(e.type==='timeout') toast(`⏱ ${esc(SN(e.seat))} — vaqt tugadi, avtomatik yurildi`,2200);
     else if(e.type==='round') {SEL=[];}

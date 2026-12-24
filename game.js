@@ -1,7 +1,8 @@
 'use strict';
 // Burkozel — o'zbekcha variant (Farxodjon qoidalari)
 // - Juftliklar: 4 o'yinchi (2 juft) yoki 6 o'yinchi (3 juft). Sheriklar qarama-qarshi o'tiradi.
-// - 36 karta, har kimga 4 tadan. Keyingi karta ochiladi — u zot; to'pning tagiga ochiq qo'yiladi, oxirida kimning navbati kelsa o'sha oladi.
+// - 36 karta, har kimga 4 tadan. Keyingi karta ochiladi — 1-zot. Uning tagida bitta yopiq karta qoladi, qolganlari ustida turadi.
+// - Oxirgi (yopiq) kartani olgan o'yinchi uni ochadi: uning masti 2-zot bo'ladi va 1-zot o'z kuchini yo'qotadi.
 // - Kuch: 6 7 8 9 J Q K 10 A. Ballar: A 11, 10 10, K 4, Q 3, J 2 (jami 120).
 // - Yurish: bir xil mastdagi 1, 2 yoki 3 karta; 4 ta bir xil mast — bura. Burani ham kuchi yetsa urish mumkin.
 // - Qolganlar navbat bilan aynan shuncha karta qo'yadi. Eng kuchli urgan oladi, urolmagan yopib beradi.
@@ -70,10 +71,14 @@ class Game {
     this.teams.forEach(t => { t.pile = []; });
     const act = this.activeSeats();
     for (let k = 0; k < 4; k++) act.forEach(s => this.hands[s].push(this.deck.shift()));
-    // zot: tarqatilgandan keyingi karta ochiladi va to'pning tagiga qo'yiladi
+    // 1-zot: tarqatilgandan keyingi karta ochiladi; uning tagida bitta yopiq karta (2-zot) qoladi
     this.trumpCard = this.deck.length ? this.deck.shift() : null;
+    this.hiddenCard = this.deck.length ? this.deck.shift() : null;
     if (this.trumpCard) this.deck.push(this.trumpCard);
+    if (this.hiddenCard) this.deck.push(this.hiddenCard);
     this.trump = this.trumpCard ? this.trumpCard.s : null;
+    this.firstTrump = this.trump;
+    this.secondTrump = false;
     // birinchi yuruvchi raund sayin aylanadi
     const startIdx = (this.round - 1) % act.length;
     this.leader = act[startIdx];
@@ -167,7 +172,11 @@ class Game {
           const c = this.deck.shift();
           this.hands[x].push(c);
           moved = true;
-          if (!this.deck.length) this.emit('trump', { seat: x, suit: c.s, card: c });
+          if (!this.deck.length && c === this.hiddenCard) {
+            const old = this.trump;
+            this.trump = c.s; this.secondTrump = true;
+            this.emit('trump2', { seat: x, suit: c.s, card: c, old });
+          }
         }
       }
     }
@@ -195,7 +204,7 @@ class Game {
       if (t.pen >= 12) { t.out = true; newlyOut.push(r.team); }
     });
     res.forEach(r => { r.total = this.teams[r.team].pen; r.outNow = newlyOut.includes(r.team); });
-    this.lastResult = { round: this.round, teams: res, trump: this.trump };
+    this.lastResult = { round: this.round, teams: res, trump: this.trump, firstTrump: this.firstTrump, secondTrump: !!this.secondTrump };
     const left = this.teams.map((t, i) => i).filter(i => !this.teams[i].out);
     if (left.length <= 1) {
       this.phase = 'gameOver';
@@ -270,7 +279,9 @@ class Game {
       hand: seat >= 0 && this.hands ? this.hands[seat] : [],
       deck: this.deck ? this.deck.length : 0,
       trump: this.trump,
-      trumpCard: this.deck && this.deck.length ? this.trumpCard : null,
+      trumpCard: this.deck && this.deck.includes(this.trumpCard) ? this.trumpCard : null,
+      firstTrump: this.firstTrump || null,
+      secondTrump: !!this.secondTrump,
       turn: this.turn,
       leader: this.leader,
       maxLead: this.phase === 'play' ? this.maxLead() : 0,

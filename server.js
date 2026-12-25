@@ -95,6 +95,8 @@ function step(room) {
         step(room);
       }, TURN_SEC * 1000 + 300);
     }
+  } else if (g.phase === 'bura') {
+    room.tCollect = setTimeout(() => { g.giveBura(); step(room); }, 2500);
   } else if (g.phase === 'trickDone') {
     room.tCollect = setTimeout(() => { g.collect(); step(room); }, 2600);
   } else if (g.phase === 'roundEnd') {

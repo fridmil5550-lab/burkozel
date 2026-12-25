@@ -235,7 +235,7 @@ input::placeholder{color:rgba(255,255,255,.5)}
     <li>2 kişi yakkama-yakka yoki 4, 6, 8 kişi juft bölib (2, 3, 4 juft) öynaladi. Şerigingiz qarşingizda öltiradi.</li>
     <li>36 ta karta, har kimga 4 tadan. Keyingi karta oçiladi — bu <b>1-zot</b>. Uning tagida bitta yopiq karta qoladi, qolgan kartalar ustida turadi.</li><li>Oxirgi yopiq kartani kim olsa, uni oçib zotni aytadi: uning masti <b>2-zot</b> böladi, 1-zot esa öz kuçini yöqotib oddiy mastga aylanadi.</li>
     <li>Kuçi: 6, 7, 8, 9, J, Q, K, 10, A. Ballar: A — 11, 10 — 10, K — 4, Q — 3, J — 2 (jami 120).</li>
-    <li>Bir xil mastdagi 1, 2 yoki 3 ta karta bilan yuriladi. 4 ta bir xil mast — <b>bura</b>: hamma 4 tadan karta beradi. Kuçi yetsa burani ham uriş mumkin.</li>
+    <li>Bir xil mastdagi 1, 2 yoki 3 ta karta bilan yuriladi. </li><li><b>Bura</b>: kimda 4 ta bir xil mast yiğilsa, navbati bölmasa ham öyin avtomatik töxtaydi va hamma unga kartasini yopib beradi. Burani uriş mumkin emas. Keyin u yuradi.</li>
     <li>Qolganlar navbat bilan aynan şunça karta qöyadi. Eng kuçli urgan stoldagi hamma kartani oladi va keyin u yuradi. Urolmagan karta yopib beradi.</li>
     <li>Zot 10 ni faqat zot tuz uradi.</li>
     <li>Raund oxirida eng köp ball yiqqan juft yutadi — unga hech nima ketmaydi. Qolganlarga jarima 120 ballning juftliklar soniga bölingan ulişidan kelib çiqadi:
@@ -482,7 +482,7 @@ function renderGame(){
     if(my){
       if(!T.plays.length){
         btn.textContent='Yuriş';btn.disabled=!(sel.length&&sameSuit(sel)&&sel.length<=G.maxLead);
-        hint=sel.length===4&&sameSuit(sel)?'<b>Bura!</b> Hamma 4 tadan karta beradi':`Sizning yurişingiz: bir xil mastdagi 1–${Math.min(3,G.maxLead)} ta karta${G.maxLead>=4?' (4 ta bir xil mast — bura)':''}`;
+        hint=`Sizning yurişingiz: bir xil mastdagi ${G.maxLead>1?'1–'+G.maxLead:'1'} ta karta`;
       }else{
         const best=T.plays.find(p=>p.seat===T.best);
         if(sel.length===T.n){const ok=best&&best.cards&&canBeat(best.cards,sel,G.trump);btn.textContent=ok?'Uriş':'Yopib beriş';btn.disabled=false;btn.dataset.cover=ok?'':'1';showCover=ok;}
@@ -493,6 +493,7 @@ function renderGame(){
       btn.textContent='Kuting';btn.disabled=true;
       const ts=R.seats[G.turn];hint=ts?`${nmH(ts.name)} öylayapti…`:'';
     }
+  }else if(G.phase==='bura'){btn.textContent='…';btn.disabled=true;hint=T.leader===you?'<b>BURA!</b> Hamma sizga kartasini yopib beradi':`<b>BURA!</b> ${nmH(R.seats[T.leader].name)} — hamma unga kartasini yopib beradi`;
   }else if(G.phase==='trickDone'){btn.textContent='…';btn.disabled=true;const w=R.seats[T.best];hint=`${T.best===you?'Siz':nmH(w.name)} oldi`;}
   $('hint').innerHTML=hint;
   $('coverBtn').style.display=showCover?'':'none';
@@ -526,7 +527,7 @@ function toggle(c){
   const i=SEL.indexOf(c.id);
   if(i>=0)SEL.splice(i,1);
   else{
-    const lim=G.trick.plays.length?G.trick.n:Math.min(4,G.maxLead);
+    const lim=G.trick.plays.length?G.trick.n:G.maxLead;
     if(SEL.length>=lim){ if(lim===1)SEL=[]; else return; }
     if(!G.trick.plays.length&&SEL.length){const f=G.hand.find(x=>x.id===SEL[0]);if(f&&f.s!==c.s)SEL=[];}
     SEL.push(c.id);
@@ -552,7 +553,7 @@ const SN=s=>ST&&ST.room.seats[s]?(s===ST.you?'Siz':nmH(ST.room.seats[s].name)):'
 function handleEvents(evs){
   evs.forEach(e=>{
     if(e.type==='trump2') toast(`🔔 ${SN(e.seat)} oxirgi kartani oldi: <b style="font-size:18px">${e.card.r}${e.suit}</b><br>Yangi zot — <b style="font-size:20px">${e.suit}</b>${e.old&&e.old!==e.suit?`<br><small>${e.old} endi oddiy mast</small>`:''}`,3600);
-    else if(e.type==='lead'&&e.bura) toast(`<b>BURA!</b> ${SN(e.seat)} — hamma 4 tadan beradi`,2200);
+    else if(e.type==='lead'&&e.bura) toast(`<b>BURA!</b> ${SN(e.seat)}`,2400);
     else if(e.type==='timeout') toast(`⏱ ${SN(e.seat)} — vaqt tugadi, avtomatik yurildi`,2200);
     else if(e.type==='round') {SEL=[];}
   });

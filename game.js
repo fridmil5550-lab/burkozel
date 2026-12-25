@@ -4,7 +4,10 @@
 // - 36 karta, har kimga 4 tadan. Keyingi karta ochiladi — 1-zot. Uning tagida bitta yopiq karta qoladi, qolganlari ustida turadi.
 // - Oxirgi (yopiq) kartani olgan o'yinchi uni ochadi: uning masti 2-zot bo'ladi va 1-zot o'z kuchini yo'qotadi.
 // - Kuch: 6 7 8 9 J Q K 10 A. Ballar: A 11, 10 10, K 4, Q 3, J 2 (jami 120).
-// - Yurish: bir xil mastdagi 1, 2 yoki 3 karta; 4 ta bir xil mast — bura. Burani ham kuchi yetsa urish mumkin.
+// - Yurish: bir xil mastdagi 1, 2 yoki 3 karta.
+// - Bura: kimningdir qo'lida 4 ta bir xil mast yig'ilsa, navbatidan qat'i nazar o'yin avtomatik to'xtaydi,
+//   qolgan hamma unga kartasini yopib beradi (burani urib bo'lmaydi). Keyin u yuradi.
+//   Bir vaqtda ikki kishida bo'lsa: zot masti ustun, bo'lmasa navbati yaqinroq o'yinchi oladi.
 // - Qolganlar navbat bilan aynan shuncha karta qo'yadi. Eng kuchli urgan oladi, urolmagan yopib beradi.
 // - Raund oxiri: eng ko'p yiqqan tomon yutadi (0). Ulush = 120 / tomonlar soni (60, 40 yoki 30).
 //   Qolganlar: karta olmagan 6, ulushning yarmidan kam 4, ulushdan kam 2, ulush yoki ko'p — 0.
@@ -93,6 +96,34 @@ class Game {
   newTrick() {
     this.trick = { leader: this.leader, n: 0, plays: [], best: null, order: [] };
     this.turn = this.leader;
+    this.checkBura();
+  }
+  // har yurish boshida: qo'lida 4 ta bir xil mast bor o'yinchi avtomatik ochadi
+  checkBura() {
+    const order = Array.from({ length: this.size }, (_, k) => (this.leader + k) % this.size)
+      .filter(s => this.active(s) && this.isBura(this.hands[s]));
+    if (!order.length) return;
+    const w = order.find(s => this.hands[s][0].s === this.trump);
+    const seat = w === undefined ? order[0] : w;
+    const cs = this.hands[seat];
+    this.hands[seat] = [];
+    this.trick = { leader: seat, n: 4, plays: [{ seat, cards: cs, beat: true, lead: true, bura: true }], best: { seat, cards: cs }, order: [seat] };
+    this.turn = -1;
+    this.phase = 'bura';
+    this.emit('lead', { seat, n: 4, bura: true });
+  }
+  // qolganlar buraga kartalarini yopib beradi
+  giveBura() {
+    if (this.phase !== 'bura') return;
+    const t = this.trick;
+    for (let k = 1; k < this.size; k++) {
+      const s = (t.leader + k) % this.size;
+      if (!this.active(s) || !this.hands[s].length) continue;
+      t.plays.push({ seat: s, cards: this.hands[s], beat: false });
+      t.order.push(s);
+      this.hands[s] = [];
+    }
+    this.phase = 'trickDone';
   }
   beats(a, d) {
     if (d.s === a.s) return ri(d) > ri(a);
@@ -105,7 +136,7 @@ class Game {
   isBura(cs) { return cs.length === 4 && sameSuit(cs); }
   maxLead() {
     const parts = this.activeSeats().filter(s => this.hands[s].length);
-    return Math.min(4, ...parts.map(s => this.hands[s].length));
+    return Math.min(3, ...parts.map(s => this.hands[s].length));
   }
   validLead(seat, cs) {
     if (!cs.length) return 'Karta tanlang';
@@ -228,7 +259,6 @@ class Game {
   }
   botLead(seat, h) {
     const maxN = this.maxLead();
-    if (maxN >= 4 && h.length === 4 && this.isBura(h)) return h.slice();
     const late = this.deck.length === 0;
     let best = null, bs = -1e9;
     for (const sub of subsets(h)) {

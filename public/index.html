@@ -84,11 +84,15 @@ input::placeholder{color:rgba(255,255,255,.5)}
 #deckBox .deckCount{font-size:11px;opacity:.85;text-align:left;margin-top:2px}
 #trumpBox{display:flex;flex-direction:column;align-items:center;line-height:1.1}
 #trumpBox b{font-size:clamp(22px,3.6vh,34px)}
-#plays{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;flex:none}
+#plays{position:relative;flex:none}
 .play{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px;border-radius:10px;border:2px solid transparent}
-.play{padding:2px;position:relative}
-.play .who{position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);z-index:2;width:max-content;background:rgba(10,30,20,.88);border-radius:99px;padding:1px 8px;font-size:12px;line-height:16px;opacity:1}
-.play .card .big1{bottom:15%}.play .card .court{bottom:15%}
+.play{position:absolute;padding:0;border:0}
+.play.best{border:0;background:none}
+.play.best .card{box-shadow:0 0 0 3px #ffd76a,0 4px 12px rgba(0,0,0,.45)}
+.play .card{box-shadow:0 0 0 1px rgba(0,0,0,.28),0 4px 12px rgba(0,0,0,.45)}
+.play .who{position:absolute;left:0;top:-15px;z-index:2;width:max-content;background:rgba(10,30,20,.92);border-radius:99px;padding:0 7px;font-size:11.5px;line-height:16px;opacity:1}
+#plays.narrow .who{font-size:10px;padding:0 3px;letter-spacing:-.02em;text-overflow:clip}#plays.narrow .who>span:first-child{display:none}
+.play.best .who{background:#ffd76a;color:#2b2207;font-weight:700}
 /* telefon: raqiblar tepada bir qatorda, stol töliq kartalarga qoladi */
 #tableArea.compact .pl{width:var(--slot,80px)}
 #tableArea.compact .pl .av{width:40px;height:40px;font-size:16px}
@@ -451,12 +455,23 @@ function layoutTable(G,you,size){
 function fitPlays(G,L,R,top,H){
   const c=$('center').style;c.left=L+'px';c.top=top+'px';c.width=(R-L)+'px';c.height=(H-top)+'px';
   const T=G.trick; if(!T||!T.plays.length) return;
-  const k=Math.max(T.plays.length,G.seats.filter(s=>!s.out).length), n=T.n||1, vis=n>2?.5:.6, f=1+(n-1)*vis, PX=8, PY=16, g=6;
-  let best=0,cols=1;
-  for(let q=1;q<=k;q++){const rows=Math.ceil(k/q),cw=Math.min((((R-L)-(q-1)*g)/q-PX)/f,(((H-top)-(rows-1)*g)/rows-PY)/1.42); if(cw>best+.5){best=cw;cols=q;}}
-  const cw=Math.max(24,Math.min(best,165)),ps=$('plays').style;
-  ps.setProperty('--pw',cw+'px');ps.setProperty('--ov',vis-1);ps.setProperty('--ww',cw*f+'px');
-  ps.width=Math.ceil(cols*(cw*f+PX)+(cols-1)*g+1)+'px';
+  // Kartalar stolda bir-birining ustiga tuşadi: keyingisi oldingisining yarmini yopadi, raqami va masti doim körinadi.
+  // Yonma-yon yoki ustma-ust taxlaş variantlaridan kartasi eng kattasi tanlanadi (ikkala tomondan birdan yopilmaydi).
+  const k=Math.max(T.plays.length,G.seats.filter(s=>!s.out).length), n=T.n||1, vis=n>2?.5:.6, f=1+(n-1)*vis;
+  const TAG=16, AR=1.42, HX=.5, VY=.57, g=8, aw=R-L-6, ah=H-top-TAG;
+  let b={cw:0};
+  for(let q=1;q<=k;q++){const rw=Math.ceil(k/q);
+    [[q>1,false],[false,rw>1]].forEach(([ox,oy])=>{
+      const cwW=ox?aw/(q*(f-HX)+HX):(aw-(q-1)*g)/q/f, cwH=oy?(ah-(rw-1)*TAG)/(AR*(1+(rw-1)*VY)):(ah-(rw-1)*(TAG+4))/rw/AR, cw=Math.min(cwW,cwH,165);
+      const sc=cw*(ox&&rw===1?1.15:1); /* bitta uyum afzal */ if(sc>(b.sc||0)+.5) b={cw,sc,q,ox,oy};});}
+  const cw=Math.max(24,b.cw), w=cw*f, h=cw*AR, sx=b.ox?w-cw*HX:w+g, sy=b.oy?h*VY+TAG:h+TAG+4;
+  const ps=$('plays'), m=T.plays.length, rows=Math.ceil(m/b.q), cols=Math.min(m,b.q), PW=(cols-1)*sx+w;
+  ps.style.setProperty('--pw',cw+'px');ps.style.setProperty('--ov',vis-1);
+  ps.style.width=PW+'px';ps.style.height=(rows-1)*sy+h+TAG+'px';
+  ps.classList.toggle('narrow',b.ox&&sx<62);
+  [...ps.children].forEach((e,i)=>{const row=Math.floor(i/b.q),c=i%b.q,inRow=Math.min(b.q,m-row*b.q),last=c===inRow-1;
+    e.style.left=(b.oy?0:(PW-((inRow-1)*sx+w))/2)+c*sx+'px';e.style.top=TAG+row*sy+'px';e.style.width=w+'px';e.style.zIndex=i+1;
+    e.style.setProperty('--ww',(b.ox&&!last?sx:w)-2+'px');});
 }
 window.addEventListener('resize',()=>{if(ST&&ST.game)renderGame();});
 function renderGame(){

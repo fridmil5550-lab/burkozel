@@ -6,8 +6,9 @@
 // - Kuch: 6 7 8 9 J Q K 10 A. Ballar: A 11, 10 10, K 4, Q 3, J 2 (jami 120).
 // - Yurish: bir xil mastdagi 1, 2 yoki 3 karta.
 // - Bura: kimningdir qo'lida 4 ta bir xil mast yig'ilsa, navbatidan qat'i nazar o'yin avtomatik to'xtaydi,
-//   qolgan hamma unga kartasini yopib beradi (burani urib bo'lmaydi). Keyin u yuradi.
-//   Bir vaqtda ikki kishida bo'lsa: zot masti ustun, bo'lmasa navbati yaqinroq o'yinchi oladi.
+//   uning 4 kartasi stolga ochiladi. To'rttala kartani ura oladigan o'yinchi navbat bilan urishi (yoki yopishi) mumkin,
+//   urolmaganlar kartasini avtomatik yopib beradi. Kim olsa — o'sha yuradi, kolodadan (bo'lsa) karta olinadi.
+//   Bir vaqtda ikki kishida bura bo'lsa, navbati yaqinrog'i ochadi, ikkinchisi kuchi yetsa uradi.
 // - Qolganlar navbat bilan aynan shuncha karta qo'yadi. Eng kuchli urgan oladi, urolmagan yopib beradi.
 // - Raund oxiri: eng ko'p yiqqan tomon yutadi (0). Ulush = 120 / tomonlar soni (60, 40 yoki 30).
 //   Qolganlar: karta olmagan 6, ulushning yarmidan kam 4, ulushdan kam 2, ulush yoki ko'p — 0.
@@ -103,27 +104,31 @@ class Game {
     const order = Array.from({ length: this.size }, (_, k) => (this.leader + k) % this.size)
       .filter(s => this.active(s) && this.isBura(this.hands[s]));
     if (!order.length) return;
-    const w = order.find(s => this.hands[s][0].s === this.trump);
-    const seat = w === undefined ? order[0] : w;
+    const seat = order[0];
     const cs = this.hands[seat];
     this.hands[seat] = [];
-    this.trick = { leader: seat, n: 4, plays: [{ seat, cards: cs, beat: true, lead: true, bura: true }], best: { seat, cards: cs }, order: [seat] };
+    this.trick = { leader: seat, n: 4, bura: true, plays: [{ seat, cards: cs, beat: true, lead: true, bura: true }], best: { seat, cards: cs }, order: [seat] };
     this.turn = -1;
     this.phase = 'bura';
     this.emit('lead', { seat, n: 4, bura: true });
   }
-  // qolganlar buraga kartalarini yopib beradi
-  giveBura() {
-    if (this.phase !== 'bura') return;
+  // buraga javob: ura oladigan o'yinchiga navbat beriladi, qolganlar avtomatik yopib beradi
+  answerBura() {
     const t = this.trick;
-    for (let k = 1; k < this.size; k++) {
-      const s = (t.leader + k) % this.size;
-      if (!this.active(s) || !this.hands[s].length) continue;
-      t.plays.push({ seat: s, cards: this.hands[s], beat: false });
+    if (!t.bura || (this.phase !== 'bura' && this.phase !== 'play')) return;
+    let s = t.order[t.order.length - 1];
+    for (;;) {
+      s = (s + 1) % this.size;
+      if (s === t.leader) break;
+      const h = this.hands[s];
+      if (!this.active(s) || !h.length) continue;
+      if (this.canBeat(t.best.cards, h)) { this.phase = 'play'; this.turn = s; return; }
+      t.plays.push({ seat: s, cards: h, beat: false });
       t.order.push(s);
       this.hands[s] = [];
     }
     this.phase = 'trickDone';
+    this.turn = -1;
   }
   beats(a, d) {
     if (d.s === a.s) return ri(d) > ri(a);
@@ -169,6 +174,7 @@ class Game {
       this.emit('follow', { seat, beat });
     }
     this.hands[seat] = hand.filter(c => !ids.includes(c.id));
+    if (t.bura) { this.answerBura(); return null; }
     // keyingi navbat: kartasi bor va hali o'ynamagan aktiv o'yinchi
     const nxt = this.nextFollower();
     if (nxt === -1) { this.phase = 'trickDone'; this.turn = -1; }

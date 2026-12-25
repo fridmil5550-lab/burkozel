@@ -1,7 +1,24 @@
 {
-  "_izoh": "Reklama joylari. Har biri: text (sarlavha), sub (kichik matn), link (bosilganda ochiladi), image (ixtiyoriy, banner rasmi manzili, 3:1 nisbat tavsiya). Joyni öçirish uçun uni null qiling.",
-  "home":   { "text": "Bu yerda sizning reklamangiz", "sub": "Reklama uçun: +998 98 127 70 17", "link": "https://t.me/+998981277017", "image": "" },
-  "lobby":  { "text": "Bu yerda sizning reklamangiz", "sub": "Öyinçilar kutayotganda körinadi · +998 98 127 70 17", "link": "https://t.me/+998981277017", "image": "" },
-  "result": { "text": "Bu yerda sizning reklamangiz", "sub": "Har raunddan keyin körinadi · +998 98 127 70 17", "link": "https://t.me/+998981277017", "image": "" },
-  "game":   null
+  "_izoh": "Reklama joylari: home, lobby, result, game. items — yonma-yon turadigan reklamalar: text (nom), sub (kiçik matn), link (bosilganda oçiladi), image (rasm, 6:5 nisbat). contact — reklama beruvçilar uçun matn. Eski körinişdagi bitta reklama ham işlaydi: {text, sub, link, image}. Joyni öçiriş uçun uni null qiling.",
+  "home": {
+    "items": [
+      { "text": "Musaffo", "sub": "Sut", "link": "https://www.instagram.com/musaffo.uz", "image": "/ad-musaffo.jpg" },
+      { "text": "Balzam", "sub": "Bolalar prisipkasi", "link": "https://balzam.uz/detskaya-liniya/", "image": "/ad-balzam.jpg" }
+    ],
+    "contact": "Reklama beriş: +998 98 127 70 17", "contactLink": "https://t.me/+998981277017"
+  },
+  "lobby": {
+    "items": [
+      { "text": "Musaffo", "sub": "Sut", "link": "https://www.instagram.com/musaffo.uz", "image": "/ad-musaffo.jpg" },
+      { "text": "Balzam", "sub": "Bolalar prisipkasi", "link": "https://balzam.uz/detskaya-liniya/", "image": "/ad-balzam.jpg" }
+    ],
+    "contact": "Reklama beriş: +998 98 127 70 17", "contactLink": "https://t.me/+998981277017"
+  },
+  "result": {
+    "items": [
+      { "text": "Musaffo", "sub": "Sut", "link": "https://www.instagram.com/musaffo.uz", "image": "/ad-musaffo.jpg" },
+      { "text": "Balzam", "sub": "Bolalar prisipkasi", "link": "https://balzam.uz/detskaya-liniya/", "image": "/ad-balzam.jpg" }
+    ]
+  },
+  "game": null
 }

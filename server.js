@@ -96,7 +96,7 @@ function step(room) {
       }, TURN_SEC * 1000 + 300);
     }
   } else if (g.phase === 'trickDone') {
-    room.tCollect = setTimeout(() => { g.collect(); step(room); }, 1700);
+    room.tCollect = setTimeout(() => { g.collect(); step(room); }, 2600);
   } else if (g.phase === 'roundEnd') {
     room.deadline = Date.now() + 15000;
     room.tNext = setTimeout(() => { if (g.phase === 'roundEnd') { g.startRound(); step(room); } }, 15000);

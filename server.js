@@ -15,7 +15,9 @@ let BOT_USERNAME = process.env.BOT_USERNAME || '';
 const APP_SHORT = process.env.APP_SHORT_NAME || ''; // BotFather /newapp qisqa nomi (ixtiyoriy)
 
 const app = express();
-app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h' }));
+// sahifa keşlanmaydi: yangilaniş hammaga darhol yetib boradi (rasmlar 1 soat saqlanadi)
+app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h', setHeaders: (res, f) => { if (f.endsWith('.html')) res.set('cache-control', 'no-cache'); } }));
+const VER = crypto.createHash('md5').update(require('fs').readFileSync(path.join(__dirname, 'public', 'index.html'))).digest('hex').slice(0, 6);
 app.get('/config', (req, res) => res.json({ bot: BOT_USERNAME, app: APP_SHORT, turnSec: TURN_SEC }));
 app.get('/ads', (req, res) => {
   let ads = {};
@@ -237,8 +239,8 @@ async function tg(method, body) {
 async function handleUpdate(u) {
   const m = u.message; if (!m || !m.text) return;
   const t = m.text.trim();
-  const btnNew = { text: '➕ Xona yaratiş', web_app: { url: PUBLIC_URL + '/?go=new' } };
-  const btnJoin = { text: '🔑 Xonaga kiriş', web_app: { url: PUBLIC_URL + '/?go=join' } };
+  const btnNew = { text: '➕ Xona yaratiş', web_app: { url: PUBLIC_URL + '/?v=' + VER + '&go=new' } };
+  const btnJoin = { text: '🔑 Xonaga kiriş', web_app: { url: PUBLIC_URL + '/?v=' + VER + '&go=join' } };
   let payload = '';
   if (t.startsWith('/start')) payload = (t.split(' ')[1] || '').replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(0, 8);
   else if (/^[A-Za-z0-9]{4,6}$/.test(t)) {
@@ -250,7 +252,7 @@ async function handleUpdate(u) {
   } else if (t.startsWith('/')) payload = '';
   else return;
   if (payload) {
-    await tg('sendMessage', { chat_id: m.chat.id, text: `🃏 Sizni <b>Bura</b> karta öyiniga taklif qilişdi!\nXona: <b>${payload}</b>\n\nPastdagi tugmani bosing.`, parse_mode: 'HTML', reply_markup: { inline_keyboard: [[{ text: '🃏 ' + payload + ' xonasiga kiriş', web_app: { url: PUBLIC_URL + '/?r=' + payload } }], [btnNew]] } });
+    await tg('sendMessage', { chat_id: m.chat.id, text: `🃏 Sizni <b>Bura</b> karta öyiniga taklif qilişdi!\nXona: <b>${payload}</b>\n\nPastdagi tugmani bosing.`, parse_mode: 'HTML', reply_markup: { inline_keyboard: [[{ text: '🃏 ' + payload + ' xonasiga kiriş', web_app: { url: PUBLIC_URL + '/?v=' + VER + '&r=' + payload } }], [btnNew]] } });
     return;
   }
   await tg('sendMessage', { chat_id: m.chat.id, parse_mode: 'HTML',
@@ -264,7 +266,7 @@ async function botLoop() {
   const mode = process.env.TG_MODE || 'webhook';
   try {
     const me = await tg('getMe'); if (me.ok) BOT_USERNAME = me.result.username;
-    await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Öynaş', web_app: { url: PUBLIC_URL + '/' } } });
+    await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Öynaş', web_app: { url: PUBLIC_URL + '/?v=' + VER } } });
     await tg('setMyCommands', { commands: [{ command: 'start', description: 'Öyinni oçiş' }] });
     if (mode === 'webhook') {
       const r = await tg('setWebhook', { url: PUBLIC_URL + HOOK_PATH, allowed_updates: ['message'], drop_pending_updates: false });

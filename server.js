@@ -19,13 +19,61 @@ const app = express();
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h', setHeaders: (res, f) => { if (f.endsWith('.html')) res.set('cache-control', 'no-cache'); } }));
 const VER = crypto.createHash('md5').update(require('fs').readFileSync(path.join(__dirname, 'public', 'index.html'))).digest('hex').slice(0, 6);
 app.get('/config', (req, res) => res.json({ bot: BOT_USERNAME, app: APP_SHORT, turnSec: TURN_SEC }));
-app.get('/ads', (req, res) => {
+function loadAds() {
   let ads = {};
-  try { ads = JSON.parse(require('fs').readFileSync(path.join(__dirname, 'ads.json'), 'utf8')); } catch (e) {}
+  try { ads = JSON.parse(require('fs').readFileSync(path.join(__dirname, 'ads.json'), 'utf8')); } catch (e) { console.error('ads.json', e.message); }
   try { if (process.env.ADS_JSON) Object.assign(ads, JSON.parse(process.env.ADS_JSON)); } catch (e) {}
   delete ads._izoh;
-  res.set('cache-control', 'no-cache').json(ads);
-});
+  return ads;
+}
+const ADS = loadAds();
+app.get('/ads', (req, res) => res.set('cache-control', 'no-cache').json(ADS));
+
+/* ---------- reklama hisobi ----------
+   Jami raqamlar egasining Telegramidagi qadalgan (pinned) xabarda turadi: server öçsa ham yöqolmaydi.
+   Xotirada faqat hali yozilmagan qöşimça turadi; saqlaşda xabar öqilib, qöşib, qayta yoziladi. */
+const ADMIN_ID = String(process.env.ADMIN_ID || '').replace(/\D/g, '');
+const AD_IDS = (ADS.items || []).filter(x => x.id && !x.empty).map(x => String(x.id));
+const STAT_HEAD = '📊 Bura — reklama hisobi';
+let adDelta = {}, adBusy = null;
+function countAd(id, k) { if (!AD_IDS.includes(id)) return; const d = adDelta[id] = adDelta[id] || { v: 0, c: 0 }; d[k]++; }
+function parseStats(text) {
+  const o = {};
+  String(text || '').split('\n').forEach(l => { const m = l.match(/^(.+?) — 👁 ([\d ]+) · 👆 ([\d ]+)$/); if (m) o[m[1]] = { v: +m[2].replace(/ /g, ''), c: +m[3].replace(/ /g, '') }; });
+  return o;
+}
+const num = n => String(n).replace(/\B(?=(\d{3})+$)/g, ' ');
+function statText(o, since) {
+  const ids = [...new Set([...AD_IDS, ...Object.keys(o)])];
+  const t = new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
+  return `${STAT_HEAD}\n\n${ids.map(i => `${i} — 👁 ${num((o[i] || {}).v || 0)} · 👆 ${num((o[i] || {}).c || 0)}`).join('\n')}\n\n👁 körildi · 👆 bosildi\nBoşlangan: ${since}\nYangilandi: ${t}\n\n❗ Bu xabarni öçirmang va qadoqdan olmang: hisob şu yerda saqlanadi.`;
+}
+async function saveStats(create) {
+  if (!ADMIN_ID || !BOT_TOKEN) return null;
+  if (adBusy) await adBusy;
+  const take = adDelta; if (!create && !Object.keys(take).length) return null;
+  adDelta = {};
+  adBusy = (async () => {
+    try {
+      const ch = await tg('getChat', { chat_id: ADMIN_ID }); if (!ch.ok) throw new Error(ch.description);
+      const pin = ch.result.pinned_message, mine = pin && String(pin.text || '').startsWith(STAT_HEAD) ? pin : null;
+      const o = parseStats(mine && mine.text);
+      for (const k in take) { o[k] = o[k] || { v: 0, c: 0 }; o[k].v += take[k].v; o[k].c += take[k].c; }
+      const since = ((mine && mine.text.match(/Boşlangan: (\S+)/)) || [])[1] || new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10);
+      const text = statText(o, since);
+      if (mine) { const r = await tg('editMessageText', { chat_id: ADMIN_ID, message_id: mine.message_id, text }); if (!r.ok && !/not modified/.test(r.description)) throw new Error(r.description); return text; }
+      const m = await tg('sendMessage', { chat_id: ADMIN_ID, text }); if (!m.ok) throw new Error(m.description);
+      const q = await tg('pinChatMessage', { chat_id: ADMIN_ID, message_id: m.result.message_id, disable_notification: true }); if (!q.ok) console.error('pin', q.description);
+      return text;
+    } catch (e) { // yozilmadi — keyingi safarga qoldiramiz
+      console.error('reklama hisobi', e.message);
+      for (const k in take) { const d = adDelta[k] = adDelta[k] || { v: 0, c: 0 }; d.v += take[k].v; d.c += take[k].c; }
+      return null;
+    }
+  })();
+  const res = await adBusy; adBusy = null; return res;
+}
+setInterval(() => saveStats(), +(process.env.STAT_MS || 60000));
 app.get('/health', (req, res) => res.json({ ok: true, rooms: rooms.size }));
 const server = http.createServer(app);
 const io = new Server(server, { maxHttpBufferSize: 1.5e6, cors: { origin: '*' } });
@@ -251,6 +299,12 @@ io.on('connection', sock => {
     if (g.phase === 'roundEnd') { g.startRound(); step(room); }
     else if (g.phase === 'gameOver' && room.host === sock.data.user.key) { startGame(room); }
   });
+  let adT = {};
+  sock.on('ad', d => { // bitta ulanişdan bitta reklama 5 soniyada köpi bilan bir marta sanaladi
+    const k = d && d.click ? 'c' : 'v', id = String((d && (d.click || d.view)) || ''), t = Date.now();
+    if (!AD_IDS.includes(id) || t - (adT[k + id] || 0) < 5000) return;
+    adT[k + id] = t; countAd(id, k);
+  });
   sock.on('voice', (d) => {
     const room = myRoom(); if (!room || !d || typeof d.data !== 'string' || d.data.length > 1.4e6) return;
     const i = seatOf(room, sock.data.user.key); if (i < 0) return;
@@ -288,12 +342,18 @@ setInterval(() => {
 
 /* ---------- Telegram bot (/start, menyu tugmasi) ---------- */
 async function tg(method, body) {
-  const r = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
+  const r = await fetch(`${process.env.TG_API || 'https://api.telegram.org'}/bot${BOT_TOKEN}/${method}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
   return r.json();
 }
 async function handleUpdate(u) {
   const m = u.message; if (!m || !m.text) return;
   const t = m.text.trim();
+  if (t === '/id') { await tg('sendMessage', { chat_id: m.chat.id, text: 'Sizning ID raqamingiz: ' + m.from.id }); return; }
+  if (t === '/reklama' && ADMIN_ID && String(m.from.id) === ADMIN_ID && String(m.chat.id) === ADMIN_ID) {
+    const text = await saveStats(true);
+    await tg('sendMessage', { chat_id: m.chat.id, text: text ? text.split('\n\n').slice(0, 3).join('\n\n') : 'Hisobni oçib bölmadi, birozdan keyin qayta yozing.' });
+    return;
+  }
   const btnNew = { text: '➕ Xona yaratiş', web_app: { url: PUBLIC_URL + '/?v=' + VER + '&go=new' } };
   const btnJoin = { text: '🔑 Xonaga kiriş', web_app: { url: PUBLIC_URL + '/?v=' + VER + '&go=join' } };
   let payload = '';
@@ -341,5 +401,5 @@ async function botLoop() {
 }
 
 // Render yangi versiyaga ötganda eski server darhol yopiladi: öyinçilar yangisiga ulanib, öyinni tiklaydi
-process.on('SIGTERM', () => process.exit(0));
+process.on('SIGTERM', () => { const end = () => process.exit(0); setTimeout(end, 2500); saveStats().then(end, end); });
 server.listen(PORT, () => { console.log('Bura server', PORT); botLoop(); });

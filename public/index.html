@@ -166,10 +166,13 @@ input::placeholder{color:rgba(255,255,255,.5)}
 .ad img{display:block;width:100%;height:auto;border-radius:10px}
 .ad.has-img{padding:0;border-style:solid}
 .ad.multi,.box .ad.multi{padding:0;border:0;background:none;overflow:visible;color:inherit}
-.adRow{display:flex;gap:8px}
+.adRow{display:flex;gap:8px;transition:opacity .35s}
+.adBig{height:clamp(112px,20vh,190px);display:flex;align-items:center;justify-content:center;padding:10px;background:linear-gradient(150deg,#ffe9a8,#f0bb3c)}
+.adBig span{font-size:clamp(14px,4.1vw,18px);font-weight:800;line-height:1.25;color:#4a2f05;border:2px dashed rgba(74,47,5,.45);border-radius:12px;padding:8px 6px;width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+.adI.empty .t,.box .ad .adI.empty .t{font-size:15px;color:#5a3a06;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .adI{flex:1;min-width:0;position:relative;display:block;border-radius:16px;overflow:hidden;background:#fff;color:#2a1a0a;cursor:pointer;box-shadow:0 5px 14px rgba(0,0,0,.4);text-align:center}
 .adI img,.ad .adI img{width:100%;height:clamp(112px,20vh,190px);object-fit:cover;object-position:50% 50%;border-radius:0}
-.adI .t,.box .ad .adI .t{font-size:18px;font-weight:800;color:#1c3a6b;padding:5px 6px 0;line-height:1.15}
+.adI .t,.box .ad .adI .t{height:26px;line-height:21px!important;font-size:18px;font-weight:800;color:#1c3a6b;padding:5px 6px 0;line-height:1.15}
 .adI .s{font-size:12.5px;opacity:.8;margin:0;padding:1px 6px 7px}
 .adI .lbl{top:6px;right:6px;background:rgba(0,0,0,.45);color:#fff;opacity:1;padding:2px 6px;border-radius:99px;font-size:8.5px}
 .adC{text-align:center;font-size:12px;opacity:.8;padding:7px 0 0;cursor:pointer}
@@ -236,7 +239,6 @@ input::placeholder{color:rgba(255,255,255,.5)}
 <!-- GAME -->
 <div class="screen" id="game">
   <div id="topbar"><div id="teamsBar"></div><button class="btn ghost sm" data-langflip data-nt style="margin-left:auto">Кир</button><button class="btn ghost sm" data-rules>?</button></div>
-  <div class="ad slim" id="adGame"></div>
   <div id="tableArea">
     <div id="deckBox"><div id="deckCards"></div><div id="trumpBox"><span id="trumpLbl">Zot</span><b id="trumpS">?</b></div></div>
     <div id="center"><div id="plays"></div></div>
@@ -579,7 +581,6 @@ function showResult(){
     <table><tr><th>${R.size===2?'Öyinçi':'Juft'}</th><th class="r">Ball</th><th class="r">Jarima</th><th class="r">Jami</th></tr>${rows}</table>
     ${resultAd()}${G.phase==='gameOver'?(host?'<button class="btn" id="nextBtn">Yangi öyin</button>':'<p>Xona egasi yangi öyin boşlaşi mumkin.</p>'):`<button class="btn" id="nextBtn">Keyingi raund${left?` (${left})`:''}</button>`}`;
   $('result').classList.add('on');
-  if($('adResult')) $('adResult').onclick=()=>openLink(ADS.result&&ADS.result.link);
   const nb=$('nextBtn');if(nb)nb.onclick=()=>socket.emit('next');
 }
 function toggle(c){
@@ -670,23 +671,44 @@ socket.on('voice',v=>{
 });
 
 /* ---------- reklama ---------- */
-let ADS={};
-document.addEventListener('click',e=>{const x=e.target.closest&&e.target.closest('[data-adlink]'); if(x) openLink(x.dataset.adlink);});
-fetch('/ads').then(r=>r.json()).then(a=>{ADS=a||{};fillAd('adHome','home');fillAd('adLobby','lobby');fillAd('adGame','game');}).catch(()=>{});
+let ADS={items:[]},adPair=+(store.get('bk_adp')||0)||0,adSeen={};
 function openLink(l){ if(!l) return; if(tg&&inTg&&/^https:\/\/t\.me\//.test(l)&&tg.openTelegramLink) tg.openTelegramLink(l); else if(tg&&inTg&&tg.openLink) tg.openLink(l); else window.open(l,'_blank'); }
-function adHtml(a){
-  if(a.items) return `<div class="adRow">${a.items.map(x=>`<div class="adI" data-adlink="${esc(x.link||'')}"><span class="lbl">Reklama</span>${x.image?`<img src="${esc(x.image)}" alt="${esc(x.text||'')}">`:''}<div class="t" data-nt>${esc(x.text||'')}</div><div class="s">${esc(x.sub||'')}</div></div>`).join('')}</div>${a.contact?`<div class="adC" data-adlink="${esc(a.contactLink||'')}">${esc(a.contact)}</div>`:''}`;
-  if(a.image) return `<span class="lbl" style="color:#fff;text-shadow:0 1px 2px #000">Reklama</span><img src="${esc(a.image)}" alt="${esc(a.text||'Reklama')}">`;
-  return `<span class="lbl">Reklama</span><div class="t">${esc(a.text||'')}</div>${a.sub?`<div class="s">${esc(a.sub)}</div>`:''}`;
+document.addEventListener('click',e=>{const x=e.target.closest&&e.target.closest('[data-adlink]'); if(!x) return; if(x.dataset.adid) socket.emit('ad',{click:x.dataset.adid}); openLink(x.dataset.adlink);});
+const adPairs=()=>Math.ceil(ADS.items.length/2);
+function adItem(x){
+  const top=x.empty?`<div class="adBig"><span>${esc(x.big||x.text)}</span></div>`:`<span class="lbl">Reklama</span>${x.image?`<img src="${esc(x.image)}" alt="${esc(x.text||'')}">`:''}`;
+  return `<div class="adI${x.empty?' empty':''}" data-adlink="${esc(x.link||'')}"${x.id&&!x.empty?` data-adid="${esc(x.id)}"`:''}>${top}<div class="t"${x.empty?'':' data-nt'}>${esc(x.text||'')}</div><div class="s">${esc(x.sub||'')}</div></div>`;
 }
-function fillAd(id,slot){
-  const el=$(id); if(!el) return; const a=ADS[slot];
-  if(!a){el.classList.remove('on');return;}
-  el.innerHTML=adHtml(a); el.classList.add('on'); el.classList.toggle('has-img',!!a.image);el.classList.toggle('multi',!!a.items);
-  el.onclick=()=>openLink(a.link);
-  el.style.cursor=a.link?'pointer':'default';
+function adHtml(pair,contact){
+  const n=ADS.items.length,k=(pair%adPairs())*2, two=n>1?[ADS.items[k],ADS.items[(k+1)%n]]:[ADS.items[0]];
+  return `<div class="adRow">${two.map(adItem).join('')}</div>${contact&&ADS.contact?`<div class="adC" data-adlink="${esc(ADS.contactLink||'')}">${esc(ADS.contact)}</div>`:''}`;
 }
-function resultAd(){ const a=ADS.result; return a?`<div class="ad on${a.image?' has-img':''}${a.items?' multi':''}" id="adResult">${adHtml(a)}</div>`:''; }
+function fillAds(){
+  [['adHome','home'],['adLobby','lobby']].forEach(([id,slot])=>{const el=$(id),on=!!(ADS.items.length&&ADS[slot]);el.className='ad multi'+(on?' on':'');if(on)el.innerHTML=adHtml(adPair,true);});
+  adSeen={};
+}
+function rotateAds(){
+  if(document.hidden||adPairs()<2) return;
+  adPair=(adPair+1)%adPairs();store.set('bk_adp',adPair);
+  const rows=document.querySelectorAll('#adHome .adRow,#adLobby .adRow');rows.forEach(e=>e.style.opacity=0);
+  setTimeout(()=>{fillAds();document.querySelectorAll('#adHome .adRow,#adLobby .adRow').forEach(e=>{e.style.opacity=0;e.offsetWidth;e.style.opacity=1;});},350);
+}
+// har raund natijasida navbatdagi juftlik, raund oxirigaça özgarmaydi
+function resultAd(){ return ADS.items.length&&ADS.result?`<div class="ad multi on" id="adResult">${adHtml((ST.game.round||1)-1,false)}</div>`:''; }
+fetch('/ads').then(r=>r.json()).then(a=>{
+  if(!a||!a.items) return; ADS=a; a.items.forEach(x=>{if(x.image)new Image().src=x.image;});
+  fillAds(); setInterval(rotateAds,Math.max(4,a.rotateSec||8)*1000);
+}).catch(()=>{});
+// körişlar hisobi: reklamaning yarmidan köpi ekranda körinib turgan bölsa, har çiqişida bir marta sanaladi
+setInterval(()=>{
+  if(document.hidden||$('rules').classList.contains('on')) return;
+  const res=$('result').classList.contains('on');
+  document.querySelectorAll((res?'#result':'.screen.on')+' [data-adid]').forEach(e=>{
+    const b=e.getBoundingClientRect(),vis=Math.min(b.bottom,innerHeight)-Math.max(b.top,0); if(!b.height||vis<b.height*.5) return;
+    const key=res?'r'+ST.room.code+ST.game.round+e.dataset.adid:e.closest('.ad').id+e.dataset.adid;
+    if(adSeen[key]===2) return; adSeen[key]=(adSeen[key]||0)+1; if(adSeen[key]===2) socket.emit('ad',{view:e.dataset.adid});
+  });
+},700);
 
 /* rules */
 document.querySelectorAll('[data-rules]').forEach(b=>b.onclick=()=>$('rules').classList.add('on'));

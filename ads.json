@@ -1,24 +1,15 @@
 {
-  "_izoh": "Reklama joylari: home, lobby, result, game. items — yonma-yon turadigan reklamalar: text (nom), sub (kiçik matn), link (bosilganda oçiladi), image (rasm, 6:5 nisbat). contact — reklama beruvçilar uçun matn. Eski körinişdagi bitta reklama ham işlaydi: {text, sub, link, image}. Joyni öçiriş uçun uni null qiling.",
-  "home": {
-    "items": [
-      { "text": "Musaffo", "sub": "Sut", "link": "https://www.instagram.com/musaffo.uz", "image": "/ad-musaffo.jpg" },
-      { "text": "Balzam", "sub": "Bolalar prisipkasi", "link": "https://balzam.uz/detskaya-liniya/", "image": "/ad-balzam.jpg" }
-    ],
-    "contact": "Reklama beriş: +998 98 127 70 17", "contactLink": "https://t.me/+998981277017"
-  },
-  "lobby": {
-    "items": [
-      { "text": "Musaffo", "sub": "Sut", "link": "https://www.instagram.com/musaffo.uz", "image": "/ad-musaffo.jpg" },
-      { "text": "Balzam", "sub": "Bolalar prisipkasi", "link": "https://balzam.uz/detskaya-liniya/", "image": "/ad-balzam.jpg" }
-    ],
-    "contact": "Reklama beriş: +998 98 127 70 17", "contactLink": "https://t.me/+998981277017"
-  },
-  "result": {
-    "items": [
-      { "text": "Musaffo", "sub": "Sut", "link": "https://www.instagram.com/musaffo.uz", "image": "/ad-musaffo.jpg" },
-      { "text": "Balzam", "sub": "Bolalar prisipkasi", "link": "https://balzam.uz/detskaya-liniya/", "image": "/ad-balzam.jpg" }
-    ]
-  },
-  "game": null
+  "_izoh": "items — reklamalar röyxati, ikkitadan yonma-yon çiqib, har rotateSec soniyada almaşadi. id — hisob uçun nom (özgartirmang), text — nom, sub — kiçik matn, link — bosilganda oçiladi, image — rasm (6:5). empty:true — böş joy (big — katta matn). home/lobby/result — qaysi joyda çiqişi (true/false). contact — reklama beruvçilar uçun matn.",
+  "rotateSec": 8,
+  "items": [
+    { "id": "Musaffo", "text": "Musaffo", "sub": "Sut", "link": "https://www.instagram.com/musaffo.uz", "image": "/ad-musaffo.jpg" },
+    { "id": "Balzam", "text": "Balzam", "sub": "Bolalar prisipkasi", "link": "https://balzam.uz/detskaya-liniya/", "image": "/ad-balzam.jpg" },
+    { "empty": true, "big": "Bu yerda sizning reklamangiz bölişi mumkin", "text": "Sherzod Pirmatov", "sub": "Reklama böyiça", "link": "https://t.me/+998981277017" },
+    { "empty": true, "big": "Bu yerda sizning reklamangiz bölişi mumkin", "text": "Sherzod Pirmatov", "sub": "Reklama böyiça", "link": "https://t.me/+998981277017" }
+  ],
+  "contact": "Reklama beriş: +998 98 127 70 17",
+  "contactLink": "https://t.me/+998981277017",
+  "home": true,
+  "lobby": true,
+  "result": true
 }

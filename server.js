@@ -3,6 +3,8 @@ const path = require('path');
 const crypto = require('crypto');
 const http = require('http');
 const express = require('express');
+const zlib = require('zlib');
+const compression = require('compression');
 const { Server } = require('socket.io');
 const { Game } = require('./game');
 
@@ -15,8 +17,9 @@ let BOT_USERNAME = process.env.BOT_USERNAME || '';
 const APP_SHORT = process.env.APP_SHORT_NAME || ''; // BotFather /newapp qisqa nomi (ixtiyoriy)
 
 const app = express();
-// sahifa keşlanmaydi: yangilaniş hammaga darhol yetib boradi (rasmlar 1 soat saqlanadi)
-app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h', setHeaders: (res, f) => { if (f.endsWith('.html')) res.set('cache-control', 'no-cache'); } }));
+app.use(compression());
+// sahifa keşlanmaydi: yangilaniş hammaga darhol yetib boradi (rasmlar 1 kun saqlanadi)
+app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1d', setHeaders: (res, f) => { if (f.endsWith('.html')) res.set('cache-control', 'no-cache'); } }));
 const VER = crypto.createHash('md5').update(require('fs').readFileSync(path.join(__dirname, 'public', 'index.html'))).digest('hex').slice(0, 6);
 app.get('/config', (req, res) => res.json({ bot: BOT_USERNAME, app: APP_SHORT, turnSec: TURN_SEC }));
 function loadAds() {
@@ -76,7 +79,9 @@ async function saveStats(create) {
 setInterval(() => saveStats(), +(process.env.STAT_MS || 60000));
 app.get('/health', (req, res) => res.json({ ok: true, rooms: rooms.size }));
 const server = http.createServer(app);
-const io = new Server(server, { maxHttpBufferSize: 1.5e6, cors: { origin: '*' } });
+const io = new Server(server, { maxHttpBufferSize: 1.5e6, cors: { origin: '*' },
+  // trafikni tejaş: ketma-ket holatlar deyarli bir xil, şuning uçun siqilganda faqat farqi ketadi
+  perMessageDeflate: { threshold: 256, zlibDeflateOptions: { level: 4, memLevel: 6, windowBits: 13 }, serverMaxWindowBits: 13, concurrencyLimit: 10 } });
 
 /* ---------- Telegram initData tekshiruvi ---------- */
 function checkInitData(initData) {
@@ -105,10 +110,10 @@ const SNAP_KEY = (process.env.SNAP_SECRET || BOT_TOKEN)
   ? crypto.createHash('sha256').update('snap:' + (process.env.SNAP_SECRET || BOT_TOKEN)).digest() : crypto.randomBytes(32);
 const SNAP_TTL = 6 * 3600e3, HOLD_MS = +(process.env.HOLD_MS || 75000);
 function seal(room) {
-  const data = JSON.stringify({ v: 1, id: room.id, seq: room.seq, at: Date.now(), code: room.code, size: room.size, host: room.host,
+  const data = JSON.stringify({ v: 2, id: room.id, seq: room.seq, at: Date.now(), code: room.code, size: room.size, host: room.host,
     seats: room.seats.map(s => s && { key: s.key, name: s.name, photo: s.photo || null, on: !!s.sid }), game: room.game });
   const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', SNAP_KEY, iv);
-  const enc = Buffer.concat([c.update(data, 'utf8'), c.final()]);
+  const enc = Buffer.concat([c.update(zlib.deflateRawSync(data, { level: 5 })), c.final()]); // şifrlaşdan oldin siqiladi
   return Buffer.concat([iv, c.getAuthTag(), enc]).toString('base64');
 }
 function unseal(str) {
@@ -116,8 +121,9 @@ function unseal(str) {
     if (typeof str !== 'string' || str.length > 60000) return null;
     const b = Buffer.from(str, 'base64'), d = crypto.createDecipheriv('aes-256-gcm', SNAP_KEY, b.subarray(0, 12));
     d.setAuthTag(b.subarray(12, 28));
-    const o = JSON.parse(Buffer.concat([d.update(b.subarray(28)), d.final()]).toString('utf8'));
-    return o.v === 1 && Date.now() - o.at < SNAP_TTL ? o : null;
+    const raw = Buffer.concat([d.update(b.subarray(28)), d.final()]);
+    const o = JSON.parse((raw[0] === 0x7b ? raw : zlib.inflateRawSync(raw, { maxOutputLength: 200000 })).toString('utf8')); // 0x7b — eski, siqilmagan nusxa
+    return (o.v === 1 || o.v === 2) && Date.now() - o.at < SNAP_TTL ? o : null;
   } catch (e) { return null; }
 }
 // nusxadan xonani tiklaydi; bir neça öyinçidan kelsa, eng yangisi (seq katta) qoladi

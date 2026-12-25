@@ -333,15 +333,19 @@ document.querySelectorAll('[data-create]').forEach(b=>b.onclick=()=>{
   hello(()=>socket.emit('create',{size:+b.dataset.create},r=>{ if(r.error) $('homeErr').textContent=r.error; else {store.set('bk_room',r.code);} }));
 });
 $('joinBtn').onclick=()=>{ if(!needName())return; joinRoom($('codeIn').value); };
+// öyinning şifrlangan nusxasi: server qayta işga tuşsa, şundan tiklanadi
+let SNAP=null; try{SNAP=JSON.parse(store.get('bk_snap')||'null')}catch(e){}
+function snapFor(code){return SNAP&&SNAP.code===code?SNAP.snap:undefined;}
 function joinRoom(code){
   code=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,''); if(!code){$('homeErr').textContent='Xona kodini yozing';return;}
-  hello(()=>socket.emit('join',{code},r=>{ if(r.error){$('homeErr').textContent=r.error;store.set('bk_room','');} else store.set('bk_room',r.code); }));
+  hello(()=>socket.emit('join',{code,snap:snapFor(code)},r=>{ if(r.error){$('homeErr').textContent=r.error;store.set('bk_room','');SNAP=null;store.set('bk_snap','');if(ST){ST=null;$('result').classList.remove('on');show('home');}} else store.set('bk_room',r.code); }));
 }
 socket.on('connect',()=>{
   const sp=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.start_param;
   const q=new URLSearchParams(location.search).get('r');
   const code=(sp||q||store.get('bk_room')||'').toUpperCase();
   const go=new URLSearchParams(location.search).get('go');
+  if(ST){ joinRoom(ST.room.code); return; } // uzilib qayta ulandi: öz xonasiga qaytadi
   if(code && !go && (inTg || store.get('bk_name'))) joinRoom(code);
   else if(inTg) hello();
 });
@@ -362,7 +366,7 @@ function invite(){
   else if(navigator.share) navigator.share({title:'Bura',text,url:link}).catch(()=>{});
   else {navigator.clipboard&&navigator.clipboard.writeText(link);toast('Havola nusxalandi');}
 }
-$('leaveBtn').onclick=()=>{socket.emit('leave');store.set('bk_room','');ST=null;show('home');};
+$('leaveBtn').onclick=()=>{socket.emit('leave');store.set('bk_room','');SNAP=null;store.set('bk_snap','');ST=null;show('home');};
 $('startBtn').onclick=()=>socket.emit('start',{},r=>{if(r&&r.error)$('lbErr').textContent=r.error;});
 function nTeams(size){return size===2?2:size/2;}
 function teamOf(i,size){return i%nTeams(size);}
@@ -550,6 +554,7 @@ function renderGame(){
     }
   }else if(G.phase==='bura'){btn.textContent='…';btn.disabled=true;hint=T.leader===you?'<b>BURA!</b> Kuçi yetgan uradi, qolganlar sizga kartasini beradi':`<b>BURA!</b> ${nmH(R.seats[T.leader].name)} — kuçi yetgan uradi, qolganlar kartasini beradi`;
   }else if(G.phase==='trickDone'){btn.textContent='…';btn.disabled=true;const w=R.seats[T.best];hint=`${T.best===you?'Siz':nmH(w.name)} oldi`;}
+  if(R.hold){hint='⏳ Öyin tiklanyapti, öyinçilar qaytişi kutilyapti…';btn.disabled=true;showCover=false;}
   $('hint').innerHTML=hint;
   $('coverBtn').style.display=showCover?'':'none';
   $('nudgeBtn').style.display=(G.phase==='play'&&!my&&R.seats[G.turn]&&!R.seats[G.turn].bot)?'':'none';
@@ -613,14 +618,20 @@ function handleEvents(evs){
     else if(e.type==='round') {SEL=[];}
   });
 }
+socket.on('disconnect',()=>{ if(ST) toast.off=true, toast('📡 Aloqa uzildi, qayta ulanyapti…',90000); });
+let wasHold=false;
 socket.on('state',s=>{
+  if(s.snap){ SNAP={code:s.room.code,snap:s.snap}; store.set('bk_snap',JSON.stringify(SNAP)); store.set('bk_room',s.room.code); }
+  if(toast.off){ toast.off=false; $('toast').classList.remove('on'); }
+  if(wasHold&&!s.room.hold&&s.game) toast('✅ Öyin tiklandi, davom etamiz',2200);
+  wasHold=!!s.room.hold;
   const wasGame=ST&&ST.game;
   ST=s;
   if(s.events&&s.events.length) handleEvents(s.events);
   if(!s.game){show('lobby');renderLobby();}
   else{show('game');if(!wasGame)prevPlays=0;renderGame();}
 });
-socket.on('kicked',()=>{store.set('bk_room','');ST=null;show('home');$('homeErr').textContent='Xona egasi sizni xonadan çiqardi';});
+socket.on('kicked',()=>{store.set('bk_room','');SNAP=null;store.set('bk_snap','');ST=null;show('home');$('homeErr').textContent='Xona egasi sizni xonadan çiqardi';});
 socket.on('nudge',d=>{ if(!ST)return; if(d.to===ST.you){toast(`⏰ ${SN(d.from)}: Tezroq yuring!`,2200);haptic('turn');} });
 
 /* ---------- voice ---------- */

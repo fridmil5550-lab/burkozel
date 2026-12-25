@@ -57,6 +57,14 @@ class Game {
     this.lastResult = null;
     this.winnerTeam = null;
   }
+  // saqlangan holatdan tiklaş (kartalar bir xil obyekt bölişi şart: trumpCard/hiddenCard === orqali solişiriladi)
+  static restore(o) {
+    const g = Object.assign(Object.create(Game.prototype), o);
+    const same = c => (c && g.deck && g.deck.find(x => x.id === c.id)) || c;
+    g.trumpCard = same(g.trumpCard); g.hiddenCard = same(g.hiddenCard);
+    g.events = [];
+    return g;
+  }
   active(seat) { return !this.teams[this.seats[seat].team].out; }
   activeSeats() { return this.seats.map((_, i) => i).filter(i => this.active(i)); }
   nextSeat(from, needCards) {

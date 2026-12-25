@@ -49,6 +49,56 @@ function checkInitData(initData) {
   } catch (e) { return null; }
 }
 
+/* ---------- öyinni saqlaş ----------
+   Bepul serverda doimiy disk yöq. Şuning uçun xona holati şifrlangan (AES-256-GCM) nusxada har bir öyinçining
+   telefonida turadi. Server qayta işga tuşsa, qaytib kirgan öyinçilar uni yuboradi va öyin tiklanadi.
+   Kalit bot tokenidan olinadi: öyinçi nusxani öqiy ham, özgartira ham olmaydi. */
+const SNAP_KEY = (process.env.SNAP_SECRET || BOT_TOKEN)
+  ? crypto.createHash('sha256').update('snap:' + (process.env.SNAP_SECRET || BOT_TOKEN)).digest() : crypto.randomBytes(32);
+const SNAP_TTL = 6 * 3600e3, HOLD_MS = +(process.env.HOLD_MS || 75000);
+function seal(room) {
+  const data = JSON.stringify({ v: 1, id: room.id, seq: room.seq, at: Date.now(), code: room.code, size: room.size, host: room.host,
+    seats: room.seats.map(s => s && { key: s.key, name: s.name, photo: s.photo || null, on: !!s.sid }), game: room.game });
+  const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', SNAP_KEY, iv);
+  const enc = Buffer.concat([c.update(data, 'utf8'), c.final()]);
+  return Buffer.concat([iv, c.getAuthTag(), enc]).toString('base64');
+}
+function unseal(str) {
+  try {
+    if (typeof str !== 'string' || str.length > 60000) return null;
+    const b = Buffer.from(str, 'base64'), d = crypto.createDecipheriv('aes-256-gcm', SNAP_KEY, b.subarray(0, 12));
+    d.setAuthTag(b.subarray(12, 28));
+    const o = JSON.parse(Buffer.concat([d.update(b.subarray(28)), d.final()]).toString('utf8'));
+    return o.v === 1 && Date.now() - o.at < SNAP_TTL ? o : null;
+  } catch (e) { return null; }
+}
+// nusxadan xonani tiklaydi; bir neça öyinçidan kelsa, eng yangisi (seq katta) qoladi
+function restoreRoom(code, snap, key) {
+  const o = unseal(snap);
+  if (!o || o.code !== code || !o.seats.some(s => s && s.key === key)) return;
+  const old = rooms.get(code);
+  if (old && !(old.hold && old.id === o.id && o.seq > old.seq)) return;
+  const sids = {};
+  if (old) { clearTimers(old); clearTimeout(old.tHold); old.seats.forEach(s => { if (s && s.sid) sids[s.key] = s.sid; }); }
+  const room = { id: o.id, seq: o.seq, code, size: o.size, host: o.host, created: Date.now(), touched: Date.now(),
+    seats: o.seats.map(s => s && { key: s.key, name: s.name, photo: s.photo, sid: sids[s.key] || null }),
+    game: o.game ? Game.restore(o.game) : null };
+  // oldin ulangan hamma qaytguniça (yoki HOLD_MS) öyin kutib turadi
+  room.hold = { wait: o.seats.filter(s => s && s.on).map(s => s.key), until: old ? old.hold.until : Date.now() + HOLD_MS };
+  room.tHold = setTimeout(() => releaseHold(room), Math.max(500, room.hold.until - Date.now()));
+  rooms.set(code, room);
+  console.log('xona tiklandi', code, 'seq', o.seq);
+}
+function releaseHold(room) {
+  if (!room.hold || rooms.get(room.code) !== room) return;
+  clearTimeout(room.tHold); room.hold = null; step(room);
+}
+function checkHold(room) {
+  if (room.hold && room.hold.wait.every(k => room.seats.some(s => s && s.key === k && s.sid))) {
+    clearTimeout(room.tHold); room.tHold = setTimeout(() => releaseHold(room), 900);
+  }
+}
+
 /* ---------- xonalar ---------- */
 const rooms = new Map();
 const BOT_NAMES = ['Bot Anvar', 'Bot Dilshod', 'Bot Sardor', 'Bot Jasur', 'Bot Otabek', 'Bot Ulug\u2018bek'];
@@ -61,16 +111,17 @@ function roomMeta(room) {
   return {
     code: room.code, size: room.size, host: room.host,
     seats: room.seats.map(s => s ? { name: s.name, bot: !!s.bot, online: s.bot || !!s.sid, photo: s.photo || null } : null),
-    started: !!room.game, deadline: room.deadline || 0
+    started: !!room.game, deadline: room.deadline || 0, hold: !!room.hold
   };
 }
 function seatOf(room, key) { return room.seats.findIndex(s => s && s.key === key); }
 function broadcast(room) {
-  const meta = roomMeta(room);
+  if (!room.hold) room.seq = (room.seq || 0) + 1;
+  const meta = roomMeta(room), snap = room.hold ? undefined : seal(room);
   room.seats.forEach((s, i) => {
     if (!s || s.bot || !s.sid) return;
     const sock = io.sockets.sockets.get(s.sid);
-    if (sock) sock.emit('state', { room: meta, you: i, game: room.game ? room.game.view(i) : null, events: room.lastEvents || [] });
+    if (sock) sock.emit('state', { room: meta, you: i, game: room.game ? room.game.view(i) : null, events: room.lastEvents || [], snap });
   });
   room.lastEvents = [];
 }
@@ -80,6 +131,7 @@ function flushEvents(room) {
 function clearTimers(room) { clearTimeout(room.tTurn); clearTimeout(room.tBot); clearTimeout(room.tCollect); clearTimeout(room.tNext); room.deadline = 0; }
 function step(room) {
   clearTimers(room);
+  if (room.hold) return broadcast(room);
   const g = room.game;
   if (!g) return broadcast(room);
   flushEvents(room);
@@ -133,7 +185,7 @@ io.on('connection', sock => {
     const size = [2, 4, 6, 8].includes(+(d && d.size)) ? +d.size : 4;
     const code = code4();
     const u = sock.data.user;
-    const room = { code, size, host: u.key, seats: Array(size).fill(null), game: null, created: Date.now(), touched: Date.now() };
+    const room = { id: crypto.randomBytes(8).toString('hex'), seq: 0, code, size, host: u.key, seats: Array(size).fill(null), game: null, created: Date.now(), touched: Date.now() };
     room.seats[0] = { key: u.key, name: u.name, photo: u.photo, sid: sock.id };
     rooms.set(code, room);
     sock.join(code); sock.data.room = code;
@@ -143,9 +195,10 @@ io.on('connection', sock => {
   sock.on('join', (d, ack) => {
     if (!need(ack)) return;
     const code = String(d && d.code || '').toUpperCase().trim();
+    const u = sock.data.user;
+    if (d && d.snap) restoreRoom(code, d.snap, u.key);
     const room = rooms.get(code);
     if (!room) return ack && ack({ error: 'Bunday xona topilmadi' });
-    const u = sock.data.user;
     let i = seatOf(room, u.key);
     if (i < 0) {
       if (room.game) return ack && ack({ error: 'Öyin boşlangan, joy yöq' });
@@ -159,6 +212,7 @@ io.on('connection', sock => {
     sock.join(code); sock.data.room = code; room.touched = Date.now();
     ack && ack({ code });
     broadcast(room);
+    checkHold(room);
   });
   sock.on('seat', (d) => {
     const room = myRoom(); if (!room || room.game) return;
@@ -183,6 +237,7 @@ io.on('connection', sock => {
   });
   sock.on('play', (d, ack) => {
     const room = myRoom(); if (!room || !room.game) return;
+    if (room.hold) return ack && ack({ error: 'Öyin tiklanyapti, bir oz kuting' });
     const i = seatOf(room, sock.data.user.key);
     const err = room.game.play(i, (d && d.ids || []).map(Number), !!(d && d.cover));
     if (err) return ack && ack({ error: err });
@@ -191,7 +246,7 @@ io.on('connection', sock => {
     step(room);
   });
   sock.on('next', () => {
-    const room = myRoom(); if (!room || !room.game) return;
+    const room = myRoom(); if (!room || !room.game || room.hold) return;
     const g = room.game;
     if (g.phase === 'roundEnd') { g.startRound(); step(room); }
     else if (g.phase === 'gameOver' && room.host === sock.data.user.key) { startGame(room); }
@@ -285,4 +340,6 @@ async function botLoop() {
   }
 }
 
+// Render yangi versiyaga ötganda eski server darhol yopiladi: öyinçilar yangisiga ulanib, öyinni tiklaydi
+process.on('SIGTERM', () => process.exit(0));
 server.listen(PORT, () => { console.log('Bura server', PORT); botLoop(); });

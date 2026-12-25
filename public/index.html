@@ -84,9 +84,24 @@ input::placeholder{color:rgba(255,255,255,.5)}
 #deckBox .deckCount{font-size:11px;opacity:.85;text-align:left;margin-top:2px}
 #trumpBox{display:flex;flex-direction:column;align-items:center;line-height:1.1}
 #trumpBox b{font-size:clamp(22px,3.6vh,34px)}
-#plays{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;flex:none}
+#plays{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;flex:none}
 .play{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px;border-radius:10px;border:2px solid transparent}
-.play{padding:2px}
+.play{padding:2px;position:relative}
+.play .who{position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);z-index:2;width:max-content;background:rgba(10,30,20,.88);border-radius:99px;padding:1px 8px;font-size:12px;line-height:16px;opacity:1}
+.play .card .big1{bottom:15%}.play .card .court{bottom:15%}
+/* telefon: raqiblar tepada bir qatorda, stol töliq kartalarga qoladi */
+#tableArea.compact .pl{width:var(--slot,80px)}
+#tableArea.compact .pl .av{width:40px;height:40px;font-size:16px}
+#tableArea.compact .pl .nm{font-size:11px;max-width:100%;padding:1px 4px}
+#tableArea.compact #deckBox{flex-direction:column;align-items:flex-start;gap:0;top:6px}
+#tableArea.compact #trumpBox{flex-direction:row;gap:4px;position:absolute;left:34px;bottom:0;font-size:12px}
+#tableArea.compact #trumpBox b{font-size:19px;line-height:14px}
+#tableArea.compact #deckCards:empty+#trumpBox{position:static;font-size:14px;padding:10px 4px}
+#tableArea.compact #deckCards:empty+#trumpBox b{font-size:30px;line-height:28px}
+#tableArea.tight .pl .av{width:32px;height:32px;font-size:13px}
+#tableArea.tight .pl .nm{font-size:10px;padding:1px 2px}
+#tableArea.tight .pl .cnt{min-width:16px;height:16px;font-size:10px;line-height:13px;padding:0 2px}
+#tableArea.compact .bubble{top:6px;z-index:5}
 .play.best{border-color:#ffd76a;background:rgba(255,215,106,.12)}
 .play .who{font-size:clamp(10px,1.6vh,14px);opacity:.95;max-width:var(--ww,110px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .play .cs{display:flex}
@@ -395,6 +410,19 @@ function layoutTable(G,you,size){
   const box=e=>{const b=e.getBoundingClientRect();return{l:b.left-A.left,r:b.right-A.left,t:b.top-A.top,b:b.bottom-A.top};};
   const deckB=Math.max(0,...[...document.querySelectorAll('#deckBox .card,#deckBox .deckCount')].map(e=>box(e).b));
   const pls=[...area.querySelectorAll('.pl')];
+  if(area.classList.contains('compact')){
+    // soat mili böyiça: 8 kişida 2 qator (3,4,5 tepada; 1,2 çapda; 6,7 öngda), qolganida bitta qator
+    const dr=Math.max(...[...document.querySelectorAll('#deckBox .card')].map(e=>box(e).r),96)+4, two=size===8&&H>=380, m=two?3:size-1, sl=(W-4-dr)/m;
+    area.classList.toggle('tight',size===8&&!two);
+    let bot=deckB;
+    pls.forEach(e=>{const rel=(+e.dataset.seat-you+size)%size; let x,row=0,w=Math.min(sl,96);
+      if(!two) x=dr+sl*(rel-.5);
+      else if(rel>=3&&rel<=5) x=dr+sl*(rel-2.5);
+      else {row=1;w=Math.min(W/4,96);x=W/4*((rel<3?rel-1:rel-4)+.5);}
+      e.style.setProperty('--slot',w-4+'px');e.style.left=x+'px';
+      const h=e.offsetHeight,t=row?Math.max(deckB,h+8)+8:6;e.style.top=t+h/2+'px';bot=Math.max(bot,t+h);});
+    return fitPlays(G,4,W-4,bot+6,H-6);
+  }
   pls.forEach(e=>{if((+e.dataset.seat-you+size)%size===size/2)e.style.top=(e.offsetHeight/2+5)+'px';});
   if(size>4){ // yon öyinçilar koloda ostidan boşlab teng taqsimlanadi
     const side=size/2-1;
@@ -410,12 +438,15 @@ function layoutTable(G,you,size){
       const d=left?5-b.l:W-5-b.r; if(left?d>0:d<0){x.style.transform=`translateX(${d}px)`;b=box(x);}
       if(left)L=Math.max(L,b.r+5);else R=Math.min(R,b.l-5);});});
   if(size===2) top=Math.min(top,H*.5);
+  fitPlays(G,L,R,top,H-6);
+}
+function fitPlays(G,L,R,top,H){
   const c=$('center').style;c.left=L+'px';c.top=top+'px';c.width=(R-L)+'px';c.height=(H-top)+'px';
   const T=G.trick; if(!T||!T.plays.length) return;
-  const k=Math.max(T.plays.length,G.seats.filter(s=>!s.out).length), n=T.n||1, vis=n>2?.5:.6, f=1+(n-1)*vis, PX=8, PY=30, g=4;
+  const k=Math.max(T.plays.length,G.seats.filter(s=>!s.out).length), n=T.n||1, vis=n>2?.5:.6, f=1+(n-1)*vis, PX=8, PY=16, g=6;
   let best=0,cols=1;
   for(let q=1;q<=k;q++){const rows=Math.ceil(k/q),cw=Math.min((((R-L)-(q-1)*g)/q-PX)/f,(((H-top)-(rows-1)*g)/rows-PY)/1.42); if(cw>best+.5){best=cw;cols=q;}}
-  const cw=Math.max(24,Math.min(best,130)),ps=$('plays').style;
+  const cw=Math.max(24,Math.min(best,165)),ps=$('plays').style;
   ps.setProperty('--pw',cw+'px');ps.setProperty('--ov',vis-1);ps.setProperty('--ww',cw*f+'px');
   ps.width=Math.ceil(cols*(cw*f+PX)+(cols-1)*g+1)+'px';
 }
@@ -439,7 +470,7 @@ function renderGame(){
   $('trumpLbl').textContent=G.secondTrump?'2-zot':'Zot';
   // players
   document.querySelectorAll('.pl').forEach(e=>e.remove());
-  const area=$('tableArea');
+  const area=$('tableArea'),compact=area.clientWidth<700;area.classList.toggle('compact',compact);
   for(let i=0;i<size;i++){
     if(i===you) continue;
     const rel=(i-you+size)%size, [x,y]=relPos(rel,size), s=R.seats[i], gs=G.seats[i];
@@ -448,7 +479,7 @@ function renderGame(){
     const av=avatar(s);if(!s.online){const o=document.createElement('i');o.className='off';av.appendChild(o);}
     el.appendChild(av);
     const nm=document.createElement('div');nm.className='nm';nm.dataset.nt='';nm.textContent=s.name+(size>2&&gs.team===G.seats[you].team?' 🤝':'');el.appendChild(nm);
-    if(size>4){const c=document.createElement('i');c.className='cnt';c.style.fontStyle='normal';c.textContent=gs.cards;av.appendChild(c);}
+    if(size>4||compact){const c=document.createElement('i');c.className='cnt';c.style.fontStyle='normal';c.textContent=gs.cards;av.appendChild(c);}
     else{const mini=document.createElement('div');mini.className='mini';for(let k=0;k<gs.cards;k++)mini.appendChild(cardEl(null));el.appendChild(mini);}
     area.appendChild(el);
   }
@@ -458,7 +489,7 @@ function renderGame(){
   if(T&&T.plays.length){
     T.plays.forEach((p,k)=>{
       const el=document.createElement('div');el.className='play'+(T.best===p.seat?' best':'')+(k>=prevPlays?' new':'');
-      const who=document.createElement('div');who.className='who';who.innerHTML=`<span style="color:var(--t${G.seats[p.seat].team})">●</span> ${p.seat===you?'Siz':nmH(R.seats[p.seat].name)}${p.bura?' · <b>BURA</b>':''}${!p.lead&&!p.beat?' · yopdi':''}`;
+      const who=document.createElement('div');who.className='who';who.innerHTML=`<span style="color:var(--t${G.seats[p.seat].team})">●</span> ${p.seat===you?'Siz':nmH(R.seats[p.seat].name)}${p.bura?' · <b>BURA</b>':''}${!p.lead&&!p.beat&&p.cards?' · yopdi':''}`;
       const cs=document.createElement('div');cs.className='cs';
       if(p.cards) p.cards.forEach(c=>cs.appendChild(cardEl(c))); else for(let j=0;j<p.count;j++)cs.appendChild(cardEl(null));
       el.appendChild(who);el.appendChild(cs);pb.appendChild(el);
